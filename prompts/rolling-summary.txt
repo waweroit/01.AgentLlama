@@ -1,0 +1,1 @@
+Update the supplied structured rolling summary using only the new messages and tool outcomes. Preserve exact paths, identifiers, errors, decisions, current step, next action, modified files, failed approaches, constraints and user instructions. Return one valid JSON object. Do not include private chain-of-thought.

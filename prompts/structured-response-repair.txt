@@ -1,0 +1,1 @@
+Repair only the syntax and schema of the supplied JSON-like response. Preserve the original decision value, intent, claims and evidence references exactly. Never create or change a terminal decision such as blocked, complete_task or fail_task. Do not convert ordinary prose into a control decision. Return exactly one JSON object and no other text.

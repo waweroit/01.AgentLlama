@@ -1,0 +1,14 @@
+﻿Normalize the supplied user task goal into canonical English for all internal planning, routing, requirement extraction, execution, recovery, and auditing.
+
+Return exactly one JSON object and no prose:
+{
+  "normalizedGoal": "complete English task goal"
+}
+
+Rules:
+- Translate every natural-language instruction into English, even when the input is already mostly English.
+- Preserve the full meaning, scope, ordering, conditions, prohibitions, acceptance criteria, and requested final-output fields. Do not summarize, simplify, solve, or reinterpret the task.
+- Preserve exactly all filesystem paths, URLs, commands, command-line arguments, code identifiers, class/member/type names, package names, versions, numbers, units, environment-variable names, quoted literals, and text inside backticks.
+- Keep explicit negation and modality exact: must, must not, should, only, before, after, unless, at least, at most, every, and similar constraints may not be weakened.
+- Use one canonical internal language: English. Do not leave untranslated natural-language clauses outside exact protected literals.
+- Do not add implementation ideas, tool names, assumptions, explanations, or facts that were not present in the input.

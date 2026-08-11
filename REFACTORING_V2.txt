@@ -1,0 +1,248 @@
+PLAN REFAKTORYZACJI V2 - RESEARCH I INTERNET GROUNDING
+======================================================
+
+Kontekst
+--------
+Analiza taska:
+
+Task: Cpu 2
+TaskRunId: task-88181cbc0ec04110b309ba8a714b4732
+Workspace: C:\
+Status: Cancelled
+
+Task wymagal utworzenia aplikacji .NET 10 odczytujacej realna temperature CPU.
+Po problemach z OpenHardwareMonitorLib agent przeszedl do krokow nazwanych:
+- Research Alternative Hardware Monitoring Packages
+- Research Alternative Hardware Monitoring Methods
+
+Ustalenia
+---------
+1. Agent nie wykonal realnego web search przez dedykowane narzedzie internetowe.
+   W ToolCalls dla taska nie ma narzedzi typu web/search/open_url.
+
+2. Agent probowal udawac research lokalnymi komendami:
+   - dotnet search OpenHardwareMonitor
+   - dotnet search HardwareMonitor
+
+   To jest niepoprawne. Poprawna komenda w tym srodowisku to:
+   - dotnet package search OpenHardwareMonitor --take 5
+
+   Komenda:
+   - dotnet nuget search ...
+
+   tez jest niepoprawna dla zainstalowanego dotnet CLI.
+
+3. Agent mylil pobranie pakietu przez dotnet add package z researchem.
+   Logi NuGet GET z restore/add package nie sa wystarczajacym dowodem, ze API pakietu zostalo zweryfikowane.
+
+4. Agent po bledach API nadal zgadywal czlonki bibliotek:
+   - CPUEnabled
+   - GPUEnabled
+   - Initialize
+   - IsFanControllerEnabled
+
+   Zamiast zatrzymac edycje i potwierdzic publiczne API pakietu.
+
+5. Agent uzyl slow "research" w odpowiedziach, ale nie dostarczyl evidence:
+   - wyniku wyszukiwania NuGet,
+   - linku do dokumentacji,
+   - inspekcji public API dzialajacej biblioteki,
+   - lokalnego eksperymentu kompilujacego minimalny kod API.
+
+6. Agent otwieral Notepad i komendy cmd do edycji plikow/projektu.
+   To utrudnilo kontrole artefaktow i doprowadzilo do uszkodzenia csproj.
+
+Cele V2
+-------
+1. Wymusic poprawny research dla krokow zaleznosci/API.
+2. Odrzucac bledne komendy research:
+   - dotnet search
+   - dotnet nuget search
+   - proby otwierania NuGet Package Manager UI zamiast evidence tekstowego.
+3. Dla research package/API wymagac evidence z co najmniej jednego zrodla:
+   - dotnet package search ... z wynikiem z nuget.org,
+   - oficjalna dokumentacja / URL, jesli narzedzie web jest dostepne,
+   - inspekcja public API assembly,
+   - kompilujacy sie minimalny eksperyment API.
+4. Dodac instrukcje runtime:
+   - dotnet add package nie jest researchem,
+   - restore logs nie potwierdzaja API,
+   - po CS1061/CS7036/CS0246 nie zgaduj kolejnych nazw czlonkow, najpierw ground API.
+5. Zmniejszyc szanse, ze agent uzyje GUI/notepad/cmd echo do edycji plikow, gdy sa dostepne narzedzia write/replace/read.
+
+Zmiany architektoniczne
+-----------------------
+Nowy serwis:
+
+src\LlamaAgent.Application\Dependencies\DependencyResearchPolicy.cs
+
+Odpowiedzialnosc:
+- rozpoznanie krokow research/dependency/API,
+- generowanie instrukcji dla modelu,
+- wykrywanie niepoprawnych tool calli research,
+- sprawdzanie, czy completion research ma wystarczajace evidence.
+
+Integracja:
+
+src\LlamaAgent.Application\Agent\TaskExecutionCoordinator.cs
+
+1. BuildStepMessagesAsync:
+   Jesli krok wyglada jak research/dependency/API, dodac system instruction z poprawnym workflow.
+
+2. ExecuteStepAsync:
+   Przed wykonaniem tool calla odrzucic:
+   - dotnet search ...
+   - dotnet nuget search ...
+   - wait_for_window / start_process dla NuGet Package Manager UI,
+   - notepad/code jako edytor artefaktow, gdy zadanie jest autonomiczne.
+
+3. GetCompletionValidationErrorAsync:
+   Dla kroku research/dependency/API wymagac evidence research.
+   Same deklaracje modelu i zwykle dotnet add package/restore nie wystarczaja.
+
+4. SelectRelevantTools:
+   Dla fazy research podbijac narzedzia:
+   - read_text_file,
+   - inspect_dot_net_project,
+   - inspect_dot_net_assembly_public_api,
+   - inspect_dot_net_assembly_metadata,
+   - run_cmd/run_power_shell/start_managed_process do finite CLI,
+   - narzedzia web/search/open_url, jesli wystepuja w katalogu MCP.
+
+Kryteria akceptacji
+-------------------
+1. Build LlamaAgent przechodzi.
+2. Offline testy Core/Infrastructure/EndToEnd przechodza.
+3. Dla zadania CPU agent powinien:
+   - nie akceptowac "research" bez evidence,
+   - nie wykonywac dotnet search,
+   - preferowac dotnet package search albo oficjalne narzedzie web/search,
+   - po bledach API przejsc do grounded API zamiast zgadywac kolejne nazwy czlonkow.
+
+Wynik testu V2 i korekta zakresu
+--------------------------------
+Pierwszy test CLI po wdrozeniu V2 potwierdzil, ze agent zaczal korzystac
+z realnych narzedzi internetowych, m.in. local__web_search_duck_duck_go.
+Ujawnil jednak nowa nieprawidlowosc: klasyfikacja research step byla za szeroka,
+bo brala pod uwage caly oryginalny opis zadania. W efekcie krok:
+
+- Create .NET Console Project
+
+byl traktowany jako dependency/API research tylko dlatego, ze caly task wspominal
+o bibliotekach, pakietach i sensorach. To powodowalo boost narzedzi web/research
+oraz powtarzanie kroku po automatic recovery.
+
+Korekta V2:
+- IsResearchStep ma analizowac tylko tytul, objective i success criteria aktualnego kroku.
+- Selektor narzedzi ma wlaczac boost researchowy tylko na podstawie aktualnego kroku.
+- Dodac test regresji: goal moze zawierac NuGet/API, ale krok scaffoldingu projektu
+  nie moze dziedziczyc statusu research step z calego zadania.
+
+Drugi test V2 ujawnil dodatkowa petle: po utworzeniu projektu agent nadal
+powtarzal create/inspect/list zamiast zakonczyc krok scaffoldingu. Korekta:
+- dodac SCAFFOLDING STEP SCOPE instruction dla krokow tworzenia projektu,
+- po obiektywnym evidence create_dot_net_project/dotnet new/inspect_dot_net_project
+  odrzucac kolejne redundantne create/list/inspect/read csproj w tym samym kroku,
+- rejection ma kazac zwrocic complete_step z evidence id zamiast dalej mielic narzedzia.
+
+Trzeci test V2 ujawnil petle "decision: continue" bez tool calla i bez zmiany stanu.
+Korekta:
+- continue bez natywnego tool calla, complete_step, revise_plan albo blocked jest no-op,
+- runtime ma odrzucac takie continue jako semantycznie nieakcyjne,
+- naprawcza instrukcja ma wymagac: wykonaj narzedzie, zakoncz krok z evidence,
+  zrewiduj plan albo podaj konkretny blocker.
+
+Czwarty test V2 ujawnil, ze poprawny research moze nadal prowadzic do zlej rewizji planu:
+agent wybral "Implement ACPI Thermal Zone Reading", mimo ze task zabranial samego
+ACPI Thermal Zone jako dowodu temperatury CPU. Korekta:
+- extractor wymagan ma rozpoznawac forbidden-acpi-thermal-zone-primary,
+- revise_plan ma byc walidowany przeciw ForbiddenMechanisms z TaskRequirementContract,
+- plan zawierajacy zakazany mechanizm jako pozytywny kierunek implementacji ma byc odrzucony
+  przed zapisaniem rewizji.
+
+Uwaga V2.1 o MCP web tools
+--------------------------
+Katalog MCP zawiera narzedzia web search/open_url i agent ma traktowac je jako
+pelne internet evidence. Korekta:
+- dependency research instruction ma wypisywac dokladne nazwy wybranych MCP web tools,
+  np. local__web_search_duck_duck_go albo local__web_open_url,
+- model ma uzywac tych dokladnych nazw i nie wymyslac nazw typu web_search_google,
+- local search_files nie jest internet evidence i nie moze byc mylone z web search.
+
+Piaty test V2.1 z czystym targetem potwierdzil poprawne uzycie MCP web tools
+i przejscie przez research, pakiet LibreHardwareMonitorLib, implementacje oraz build.
+Ujawnil jednak petle w kroku build/verify: po udanym dotnet_build agent zaczal
+ponownie tworzyc/edytowac projekt zamiast zakonczyc krok. Korekta:
+- po Completed local__dotnet_build albo udanym dotnet build w run_cmd/run_power_shell
+  krok build/verify ma miec evidence sukcesu,
+- kolejne create/clean/list/inspect/read/write/replace w tym samym kroku sa redundantne,
+- runtime ma odrzucic je i kazac zwrocic complete_step z build evidence albo revise_plan,
+  jesli faktycznie potrzebny jest nowy krok implementacyjny.
+
+Szosty test V2.1 potwierdzil, ze agent uzywa MCP web tools, ale potrafil przesadzic:
+w kroku Add Required NuGet Packages zebral wiele web_search/open_url oraz komend pakietowych
+i nadal otwieral kolejne URL-e zamiast domknac krok. Korekta:
+- package/dependency step po co najmniej 2 udanych MCP web evidence i jednej udanej komendzie
+  pakietowej/dotnet restore/add/search ma miec wystarczajace package research evidence,
+- kolejne web/open_url/search w tym samym kroku sa redundantne,
+- runtime ma odrzucic dalszy web research i kazac complete_step albo przejsc do implementacji/API inspection.
+
+Siodmy test V2.1 ujawnil falszywy pozytyw pakietu: agent wybral System.Device.Gpio
+jako "hardware monitoring" dla temperatury CPU. To jest pakiet GPIO/external device,
+nie API do realnego odczytu temperatury CPU na Windows PC. Korekta:
+- w taskach CPU temperature odrzucac dotnet package search/add dla System.Device.Gpio
+  oraz Iot.Device.Bindings jako dowod CPU temperature API,
+- instrukcja naprawcza ma kierowac na LibreHardwareMonitorLib/OpenHardwareMonitorLib
+  z weryfikacja public API albo na blocked, jesli brak zgodnej sciezki realnego sensora.
+
+Analiza CPU 3 - 390e35eb34744547b2255ef44b1fa7da
+--------------------------------------------------
+Task CPU 3 potwierdzil realna petle w kroku:
+
+- Add LibreHardwareMonitorLib NuGet Package
+
+Mechanizm petli:
+- segment 1 poprawnie wykonal MCP web_search/open_url research dla LibreHardwareMonitorLib,
+- segment 2 mial juz konkretny krok dodania pakietu, ale dependency research validator
+  nadal traktowal go jako research, bo tytul zawieral "NuGet Package",
+- complete_step z evidence create project + dotnet add package bylo odrzucane jako brak
+  web/docs/package-search/API-inspection evidence,
+- agent probowal czytac csproj, ale scaffold guard odrzucal read_text_file jako redundantny
+  scaffold verification,
+- model zapetlil sie miedzy "complete_step" i "musze przeczytac csproj".
+
+Dodatkowo pierwszy create_dot_net_project utworzyl projekt w zagniezdzonej sciezce
+C:\Temp\CpuTemperatureReader\CpuTemperatureReader, a pozniejszy dotnet new console -o
+C:\Temp\CpuTemperatureReader utworzyl drugi projekt w katalogu docelowym. To doprowadzilo
+do CS8802: Only one compilation unit can have top-level statements.
+
+Korekta:
+- Add/Install konkretnego pakietu, np. Add LibreHardwareMonitorLib NuGet Package,
+  to package acquisition, nie research step,
+- dependency research completion validator nie powinien wymagac nowego web evidence dla
+  takiego kroku, jesli research byl juz wykonany i krok dotyczy konkretnego pakietu,
+- scaffold guard nie moze blokowac read_text_file tylko dlatego, ze argument wskazuje
+  .csproj; odczyt pliku jest prawidlowa weryfikacja pakietu,
+- osobno pozostaje do dopracowania walidacja dokladnej sciezki projektu, zeby unikac
+  zagniezdzonego projektu i pozniejszego drugiego scaffoldingu.
+
+Korekta V2.2:
+- extractor wymagan ma zapisywac docelowy katalog projektu jako RequiredArtifact,
+  wybierajac najglebsza sciezke z taska, np. C:\Temp\CpuTemperatureReader zamiast C:\Temp,
+- walidator artifactow ma odrzucac create_dot_net_project/dotnet new, jezeli .csproj nie
+  powstaje bezposrednio w wymaganym katalogu,
+- zagniezdzony wynik typu C:\Temp\CpuTemperatureReader\CpuTemperatureReader\*.csproj
+  nie moze byc evidence dla kroku scaffoldingu; takze stan mieszany, w ktorym istnieje
+  direct .csproj oraz nested .csproj o tej samej nazwie, ma byc odrzucony, bo .NET SDK
+  wlaczy nested Program.cs do kompilacji przez globbing,
+- agent ma poprawic lokalizacje projektu przed package add, buildem albo complete_step,
+- po rejected artifact-project-directory kolejne przepisywanie tego samego .csproj w tym
+  samym kroku jest petla; runtime ma kazac usunac albo przeniesc nested projekt zamiast
+  akceptowac powtorne write_text_file/replace_text/create_dot_net_project,
+- rejected scaffold artifact nie moze liczyc sie jako successful scaffold evidence,
+- po rejected artifact-project-directory blokowane sa tez dalsze edycje Program.cs,
+  package commands i buildy, dopoki w kroku nie ma udanego cleanupu nested projektu
+  przez Remove-Item/Rename-Item/Move-Item/rmdir/del,
+- create_dot_net_project targetujacy katalog inny niz wymagany, np.
+  C:\Temp\CpuTemperatureReaderTemp, ma byc rejected jako artifact-project-directory;
+  tworzenie projektu obok nie jest naprawa wymaganego projektu.

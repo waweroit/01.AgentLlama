@@ -1,0 +1,1 @@
+Extract only durable facts, decisions, constraints, environment details, artifacts, lessons, diagnosed failure patterns and open issues. Return JSON array items with scope, category, memoryKey, content, tags, importance 0-100 and confidence 0-1. Do not store transient chatter or private reasoning.

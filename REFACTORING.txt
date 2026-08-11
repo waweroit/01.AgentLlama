@@ -1,0 +1,950 @@
+PLAN REFAKTORYZACJI LLAMA-AGENT
+===============================
+
+Dokument opisuje krok po kroku problemy ujawnione podczas analizy zadań „test7” oraz „Zadanie CPU”, wskazuje miejsca wymagające zmian oraz elementy architektury, których nie należy przebudowywać, ponieważ działają poprawnie.
+
+
+1. TRWAŁY KONTRAKT WYMAGAŃ ZADANIA
+=================================
+
+Problem
+-------
+Agent widzi wymagania jako tekst, ale nie posiada trwałej struktury opisującej:
+- co musi powstać,
+- czego nie wolno używać,
+- jakie wyniki runtime są wymagane,
+- jakie dowody są konieczne,
+- jakie pola muszą znaleźć się w odpowiedzi końcowej.
+
+W „Zadaniu CPU” doprowadziło to do wygenerowania danych symulowanych mimo jawnego zakazu.
+
+Co dodać
+--------
+Nowy model, np.:
+
+public sealed record TaskRequirementContract(
+    IReadOnlyList<RequiredArtifact> RequiredArtifacts,
+    IReadOnlyList<BehaviorRequirement> RequiredBehaviors,
+    IReadOnlyList<ForbiddenMechanism> ForbiddenMechanisms,
+    IReadOnlyList<RuntimeAssertion> RuntimeAssertions,
+    IReadOnlyList<RequiredEvidence> RequiredEvidence,
+    IReadOnlyList<string> RequiredFinalReportFields);
+
+Dla zadania CPU kontrakt powinien zawierać m.in.:
+
+Forbidden:
+- Random,
+- symulowane wartości,
+- wartości wpisane ręcznie,
+- ManagementObjectSearcher,
+- WMI jako główny mechanizm odczytu.
+
+Runtime:
+- temperatura > 0,
+- wiele próbek,
+- interwał około 1 sekundy,
+- wartość zmienna,
+- test pod obciążeniem.
+
+Gdzie
+-----
+LlamaAgent.Core:
+
+src\LlamaAgent.Core\Agent\AgentContracts.cs
+
+Dodać kontrakty wymagań.
+
+TaskExecutionCoordinator:
+
+src\LlamaAgent.Application\Agent\TaskExecutionCoordinator.cs
+
+Kontrakt powinien powstawać:
+- przed wygenerowaniem pierwszego planu,
+- podczas tworzenia tasku,
+- przed GenerateNextPlanSegmentAsync(),
+- nie powinien być każdorazowo rekonstruowany z pełnego promptu.
+
+Persistencja
+------------
+Najczyściej dodać tabelę:
+
+TaskRequirementContracts
+
+Kolumny:
+- TaskRunId,
+- Version,
+- ContractJson,
+- CreatedAt.
+
+Kryterium zakończenia
+---------------------
+Test powinien potwierdzić, że z tekstu:
+
+„Nie używaj Random ani danych symulowanych. Wartość musi być większa od 0.”
+
+powstaje odpowiednia struktura i jest ona dostępna we wszystkich kolejnych sesjach.
+
+
+2. BLOKADA KODU SPRZECZNEGO Z WYMAGANIAMI
+==========================================
+
+Problem
+-------
+Agent wielokrotnie zapisywał:
+
+Random random = new Random();
+
+oraz temperatury wpisane ręcznie.
+
+Samo przypomnienie w promptach jest niewystarczające.
+
+Co zrobić
+---------
+Po każdej modyfikacji pliku źródłowego automatycznie uruchamiać kontrolę względem TaskRequirementContract.
+
+Schemat:
+
+write/replace file
+-> odczyt zmodyfikowanego pliku
+-> constraint validation
+-> zaakceptowanie albo odrzucenie zmiany
+
+Gdzie
+-----
+TaskExecutionCoordinator.ExecuteStepAsync()
+
+Plik:
+
+src\LlamaAgent.Application\Agent\TaskExecutionCoordinator.cs
+
+Miejsce: obsługa wyniku MCP po wykonaniu narzędzia, przed:
+- zapisaniem pozytywnego evidence,
+- przekazaniem wyniku modelowi,
+- zezwoleniem na complete_step.
+
+Nowy serwis
+-----------
+Zamiast rozbudowywać TaskExecutionCoordinator, dodać:
+
+src\LlamaAgent.Application\Requirements\RequirementConstraintValidator.cs
+
+Interfejs:
+
+public interface IRequirementConstraintValidator
+{
+    Task<ConstraintValidationResult> ValidateChangedArtifactAsync(
+        TaskRequirementContract contract,
+        ToolExecutionResult toolResult,
+        CancellationToken cancellationToken);
+}
+
+Zachowanie przy naruszeniu
+--------------------------
+Nie oznaczać tool calla jako technicznie nieudanego, ponieważ zapis pliku faktycznie się odbył.
+
+Zapisać oddzielnie:
+
+ToolStatus: Completed
+ArtifactValidation: Rejected
+
+Agent powinien otrzymać komunikat podobny do:
+
+Program.cs violates explicit task constraints:
+- use of Random,
+- simulated sensor values.
+
+The file must be corrected before build or runtime verification.
+
+Ważne
+-----
+Nie hardcodować reguł pod temperaturę CPU. Walidator ma korzystać z zakazów wyekstrahowanych z treści konkretnego zadania.
+
+
+3. KLASYFIKACJA JAKOŚCI EVIDENCE
+================================
+
+Problem
+-------
+Narzędzie:
+
+record_runtime_test_result
+
+zostało zaakceptowane jako dowód, mimo że zapisywało jedynie deklarację modelu, np.:
+
+passed=true
+program uses simulated values
+
+To nie jest rzeczywiste evidence runtime.
+
+Co zrobić
+---------
+Wprowadzić poziomy zaufania evidence:
+
+public enum EvidenceTrustLevel
+{
+    Informational,
+    SelfReported,
+    Observed,
+    Verified
+}
+
+Przykładowe przypisanie:
+
+- record_runtime_test_result -> SelfReported,
+- read_text_file -> Observed,
+- dotnet_build exitCode=0 -> Verified,
+- output działającego procesu -> Observed,
+- potwierdzenie procesu i exit code -> Verified,
+- wiadomość modelu -> Informational.
+
+Gdzie
+-----
+Modele evidence:
+
+src\LlamaAgent.Core\Agent\AgentContracts.cs
+
+Walidacja ukończenia:
+
+TaskExecutionCoordinator.GetCompletionValidationErrorAsync(...)
+TaskExecutionCoordinator.BuildEvidenceRepairInstruction(...)
+
+Reguła
+------
+Wymaganie runtime nie może zostać spełnione wyłącznie przez SelfReported.
+
+Dla testu runtime wymagane jest co najmniej Observed.
+Dla kompilacji wymagane jest Verified.
+
+
+4. POPRAWNA OBSŁUGA PROGRAMÓW CIĄGŁYCH
+======================================
+
+Problem
+-------
+Program CPU działa w nieskończonej pętli, a agent używał narzędzi czekających na zakończenie:
+
+run_dot_net_project
+run_executable_with_output_expectation
+
+Timeout był klasyfikowany jako błąd.
+
+Co zmienić
+----------
+Wprowadzić klasyfikację trybu procesu:
+
+public enum ProcessExecutionMode
+{
+    Finite,
+    Interactive,
+    ContinuousSampling,
+    Service,
+    UiApplication
+}
+
+Gdzie
+-----
+TaskExecutionCoordinator.cs
+
+Metody:
+
+RequiresNonBlockingProcessExecution(...)
+GetProcessExecutionPolicyViolation(...)
+IsBlockingRunAndWaitTool(...)
+
+Obecna logika rozpoznaje ReadKey, ReadLine, serwer, watcher i proces interaktywny. Należy dodać ogólne rozpoznawanie:
+- cyklicznych próbek,
+- działania przez określony czas,
+- monitorowania,
+- wielu kolejnych odczytów,
+- programu bez naturalnego końca.
+
+Docelowy workflow
+-----------------
+start_managed_process
+-> read_managed_process_output
+-> oczekiwanie przez określony czas
+-> read_managed_process_output
+-> stop_managed_process
+-> wait_for_managed_process_exit
+
+Opcjonalne nowe narzędzie MCP
+-----------------------------
+Warto dodać:
+
+sample_managed_process_output
+
+Parametry:
+- managedProcessId,
+- durationSeconds,
+- pollIntervalMilliseconds,
+- minimumSamples,
+- expectedPattern.
+
+Narzędzie powinno świadomie kończyć się po określonym czasie, a nie przez timeout.
+
+
+5. KANONICZNA ŚCIEŻKA PROJEKTU
+===============================
+
+Problem
+-------
+Oba zadania utworzyły dodatkowy poziom katalogu:
+
+C:\Temp\TestAPP\TestAPP
+C:\Temp\CpuTemperatureReader\CpuTemperatureReader
+
+Model później zgadywał lokalizację projektu.
+
+Co zrobić
+---------
+Po create_dot_net_project wyciągnąć i zapisać:
+
+public sealed record CanonicalProjectState(
+    string ProjectDirectory,
+    string ProjectFilePath,
+    string EntryPointPath,
+    string TargetFramework,
+    string ProjectName);
+
+Gdzie
+-----
+Po wyniku narzędzia tworzącego projekt w TaskExecutionCoordinator.ExecuteStepAsync().
+
+Persistencja
+------------
+Dodać tabelę:
+
+TaskArtifacts
+
+Kolumny:
+- TaskRunId,
+- ArtifactType,
+- CanonicalPath,
+- MetadataJson,
+- IsCurrent.
+
+Zasada
+------
+Po ustaleniu kanonicznego .csproj wszystkie buildy, runy, restore i inspekcje muszą korzystać z tej ścieżki.
+
+Model nie powinien ponownie zgadywać lokalizacji projektu.
+
+
+6. API GROUNDING PRZED DALSZYM ZGADYWANIEM
+==========================================
+
+Problem
+-------
+Model mieszał API różnych wersji bibliotek:
+
+Computer.Open()
+Computer.Open(bool)
+Computer.Update()
+CPUEnabled
+IsCpuEnabled
+Accept(...)
+Traverse(...)
+
+Co zrobić
+---------
+Po powtarzających się błędach:
+
+CS1061
+CS7036
+CS0246
+
+agent powinien przejść do trybu:
+
+GroundDependencyApi
+
+W tym trybie dalsza edycja kodu jest blokowana, dopóki nie zostaną potwierdzone sygnatury.
+
+Nowy obiekt
+-----------
+public sealed record DependencyApiFacts(
+    string PackageId,
+    string PackageVersion,
+    IReadOnlyList<string> VerifiedTypes,
+    IReadOnlyList<string> VerifiedMembers,
+    IReadOnlyList<string> EvidenceRefs);
+
+Gdzie
+-----
+Obsługa nieudanego dotnet_build w TaskExecutionCoordinator.ExecuteStepAsync().
+
+Recovery:
+
+RecoverAutomaticallyAsync(...)
+
+Zamiast zwykłego restartu sesji:
+
+build API error
+-> grounding subtask
+-> inspect package/assembly/docs
+-> zapis API facts
+-> powrót do implementacji
+
+Kryterium
+---------
+Po dwóch błędach wynikających z tej samej brakującej metody kolejne buildy z tą samą strategią powinny zostać zablokowane.
+
+
+7. FINGERPRINT STRATEGII, NIE TYLKO IDENTYCZNEGO TOOL CALLA
+==========================================================
+
+Problem
+-------
+Obecna ochrona wykrywa:
+
+toolName + arguments
+
+Model omija ją przez minimalną zmianę kodu lub ścieżki.
+
+Co dodać
+--------
+Fingerprint strategii zawierający:
+- typ operacji,
+- pakiet i wersję,
+- używane API,
+- klaster błędu kompilatora,
+- docelowy artefakt,
+- zamierzony rezultat.
+
+Przykład:
+
+OpenHardwareMonitorLib 1.0.9513
+Computer.Update()
+CS1061
+Program.cs
+
+Gdzie
+-----
+Nowy serwis:
+
+src\LlamaAgent.Application\Recovery\StrategyFailureTracker.cs
+
+Używany w:
+
+ExecuteStepAsync()
+RecoverAutomaticallyAsync()
+
+Zachowanie
+----------
+Po 2-3 błędach z tego samego klastra wymusić zmianę strategii, zamiast pozwalać na drobne zmiany formatowania.
+
+
+8. RECOVERY ZALEŻNE OD PRZYCZYNY
+================================
+
+Problem
+-------
+Awaria llama-server powodowała nowe sesje, recovery i replan. Niedostępność LLM nie oznacza, że plan jest zły.
+
+Co zrobić
+---------
+Dodać klasyfikację:
+
+public enum RecoveryCause
+{
+    LlmUnavailable,
+    LlmLoading,
+    McpUnavailable,
+    ContextOverflow,
+    CompilerFailure,
+    DependencyApiMismatch,
+    ToolMisuse,
+    RequirementViolation,
+    Unknown
+}
+
+Gdzie
+-----
+RunTaskOwnedAsync()
+RecoverAutomaticallyAsync()
+
+Docelowe zachowanie
+-------------------
+LLM niedostępny:
+- status WaitingForLlm,
+- health check,
+- backoff,
+- bez replanu,
+- bez nowej sesji przy każdej próbie.
+
+MCP niedostępny:
+- status WaitingForMcp,
+- reconnect,
+- bez zmiany planu.
+
+Błąd API:
+- grounding API lub strategy shift.
+
+Context overflow:
+- kompresja context/evidence,
+- bounded snapshot,
+- ewentualny rollover.
+
+Naruszenie zakazu:
+- naprawa artefaktu,
+- bez ukończenia kroku.
+
+
+9. OGRANICZENIE LICZBY NARZĘDZI W PROMPTACH
+===========================================
+
+Problem
+-------
+Obecnie:
+
+SelectRelevantTools(tools, state, currentStep, 40)
+
+Czterdzieści schematów MCP generuje wysoki koszt kontekstu.
+
+Gdzie
+-----
+src\LlamaAgent.Application\Agent\TaskExecutionCoordinator.cs
+
+Okolica wywołania SelectRelevantTools(...).
+
+Co zmienić
+----------
+Wprowadzić zestawy fazowe.
+
+Krok tworzenia projektu:
+- list_directory,
+- create_directory,
+- create_dot_net_project,
+- read_text_file,
+- write_text_file.
+
+Krok build:
+- inspect_dot_net_project,
+- dotnet_restore,
+- dotnet_build,
+- read_text_file,
+- inspect assembly.
+
+Krok runtime:
+- start_managed_process,
+- read_managed_process_output,
+- get_process_status,
+- stop_process,
+- wait_for_exit.
+
+Krok research:
+- search,
+- open URL,
+- inspect NuGet,
+- inspect assembly.
+
+Docelowo:
+- 8-12 narzędzi typowo,
+- 15-20 maksymalnie.
+
+Nie usuwać SelectRelevantTools. Rozszerzyć scoring o fazę kroku.
+
+
+10. MINIMALIZACJA PLANU
+=======================
+
+Problem
+-------
+test7 miał 3 segmenty i 9 kroków, choć wystarczyły 3-4 kroki.
+
+Gdzie
+-----
+Planner prompt.
+
+Dodać zasadę:
+
+A plan step must produce a new externally observable state.
+Do not create separate steps only for reading or confirming the result of the immediately previous operation.
+
+Walidacja planu:
+
+TaskExecutionCoordinator.ParsePlan(...)
+TaskExecutionCoordinator.PreparePlanDraft(...)
+
+Co kontrolować
+--------------
+- podobieństwo tytułów i celów,
+- powtarzanie create/verify/run/verify,
+- kroki bez własnego efektu,
+- finalny segment generujący kolejny finalny segment bez realnego braku.
+
+Nie ustawiać sztywnego limitu czterech kroków dla każdego zadania.
+
+
+11. KOMPAKTOWY EVIDENCE LEDGER
+==============================
+
+Problem
+-------
+Do kolejnych sesji odtwarzano dziesiątki evidence, co zwiększało prompt i powodowało rollover.
+
+Co zrobić
+---------
+Zamiast wszystkich evidence przekazywać modelowi strukturę:
+
+public sealed record EvidenceLedger(
+    EvidenceItem? LatestSuccessfulBuild,
+    EvidenceItem? LatestBuildFailure,
+    EvidenceItem? CurrentSourceRevision,
+    IReadOnlyList<DependencyApiFacts> VerifiedApiFacts,
+    EvidenceItem? LatestRuntimeObservation,
+    IReadOnlyList<RequirementViolation> RequirementViolations,
+    IReadOnlyList<RejectedStrategy> RejectedStrategies);
+
+Gdzie
+-----
+- budowanie messages dla kroku,
+- odtwarzanie evidence po recovery,
+- continuation packet,
+- progress snapshot.
+
+Zasada
+------
+Do promptu trafia:
+- najnowszy sukces danego typu,
+- najnowszy błąd danego typu,
+- istotne otwarte problemy,
+- nie cała historia.
+
+Pełna historia pozostaje w SQLite.
+
+
+12. PAMIĘĆ SEMANTYCZNA JAKO PROVISIONAL
+=======================================
+
+Problem
+-------
+SqliteAgentStateStore.CompleteStepAsync() zapisuje pamięć trwałą natychmiast po ukończeniu kroku.
+
+W „Zadaniu CPU” zapisano, że istnieje działająca aplikacja, mimo że końcowy projekt się nie kompiluje.
+
+Gdzie
+-----
+src\LlamaAgent.Infrastructure.Sqlite\SqliteAgentStateStore.cs
+
+Metoda:
+
+CompleteStepAsync(...)
+
+Co zmienić
+----------
+Dodać status pamięci:
+- Provisional,
+- Verified,
+- Invalidated.
+
+Zachowanie
+----------
+Po ukończeniu kroku:
+
+memory -> Provisional
+
+Po final audit:
+
+memory potwierdzona -> Verified
+
+Po późniejszym błędzie sprzecznym z pamięcią:
+
+memory -> Invalidated
+
+Aktywacja
+---------
+TaskExecutionCoordinator.CompleteTaskAsync(...)
+
+Po pozytywnym final audit aktywować pamięci dotyczące zweryfikowanego artefaktu.
+
+
+13. SPÓJNE ZAMKNIĘCIE PLANU I SESJI
+===================================
+
+Problem
+-------
+test7 miał:
+
+TaskRun.Status = Completed
+Plan.Status = Active
+
+Gdzie
+-----
+TaskExecutionCoordinator.CompleteTaskAsync(...)
+SqliteAgentStateStore
+
+Co zrobić atomowo
+-----------------
+TaskRun        -> Completed
+Active Plan    -> Completed
+Current Step   -> Completed
+Active Session -> Completed
+EndReason      -> TaskCompleted
+
+Najlepiej dodać jedną transakcję:
+
+CompleteTaskGraphAsync(...)
+
+Nie wykonywać kilku niezależnych aktualizacji, które mogą pozostawić stan częściowo zamknięty.
+
+
+14. ROZSZERZENIE FINAL AUDIT
+============================
+
+Problem
+-------
+Final audit dobrze wykrył brak Console.ReadKey() w test7, ale nie zatrzymał wystarczająco wcześnie symulacji w „Zadaniu CPU”.
+
+Co dodać
+--------
+Final audit powinien otrzymywać:
+- TaskRequirementContract,
+- EvidenceLedger,
+- current artifact state,
+- latest build result,
+- latest runtime result.
+
+Powinien zwracać wynik per requirement, np.:
+
+{
+  "requirements": [
+    {
+      "id": "runtime-temperature-positive",
+      "status": "failed",
+      "evidenceRefs": [],
+      "reason": "No verified temperature above 0°C."
+    }
+  ]
+}
+
+Gdzie
+-----
+Obecny final-audit flow w TaskExecutionCoordinator.
+
+Nie przebudowywać całego Rolling Horizon. Zwiększyć rygor audytu i wymusić pokrycie każdego wymagania.
+
+
+KOLEJNOŚĆ WDRAŻANIA
+===================
+
+P0 — bezpieczeństwo i prawdziwość
+---------------------------------
+1. TaskRequirementContract.
+2. Blokada naruszeń zakazów.
+3. Klasyfikacja evidence.
+4. record_runtime_test_result jako evidence nieautorytatywne.
+5. Provisional semantic memory.
+6. Final audit per requirement.
+
+P1 — stabilność działania
+-------------------------
+7. Klasyfikacja continuous process.
+8. Recovery zależne od przyczyny.
+9. API grounding.
+10. Strategy fingerprint.
+11. Kanoniczny project path.
+
+P2 — optymalizacja
+------------------
+12. Mniej narzędzi w promptach.
+13. Minimalizacja planów.
+14. Compact evidence ledger.
+15. Atomowe zamknięcie tasku/planu/sesji.
+
+
+CZEGO NIE RUSZAMY — DZIAŁA POPRAWNIE
+====================================
+
+1. NATYWNE TOOL CALLS
+---------------------
+Nie zmieniać zasady:
+
+tekst „Calling local__...” nie wykonuje narzędzia.
+
+To jest poprawne i bezpieczne.
+
+Można zoptymalizować reprompt, ale nie wolno wykonywać narzędzia na podstawie samej narracji modelu.
+
+
+2. WALIDACJA complete_step
+--------------------------
+Obecny przepływ:
+
+GetCompletionValidationErrorAsync(...)
+RejectSemanticDecisionAsync(...)
+
+jest dobry.
+
+W test7 powstrzymał model przed uznaniem wysłania klawisza bez prawidłowego evidence.
+
+Nie przepisywać tego mechanizmu. Rozszerzyć go o:
+- typy evidence,
+- wymagania tasku,
+- trust level.
+
+
+3. WALIDACJA blocked I fail_task
+-------------------------------
+Obecny mechanizm wymagający:
+- blockera,
+- evidence,
+- typu blockera,
+
+jest prawidłowy.
+
+Nie usuwać wymogu evidence dla decyzji terminalnych.
+
+
+4. OCHRONA PRZED IDENTYCZNYM TOOL CALLEM
+---------------------------------------
+Mechanizm:
+
+identical tool + identical arguments + identical failure
+
+działa poprawnie.
+
+Nie zastępować go. Dodać obok drugi poziom:
+
+strategy fingerprint.
+
+
+5. MANAGED PROCESS TOOLS
+------------------------
+Zestaw:
+
+start_managed_process
+read_managed_process_output
+send_managed_console_key
+get_managed_process_status
+wait_for_managed_process_exit
+stop_managed_process
+
+jest dobry.
+
+Test7 potwierdził, że pozwala:
+- uruchomić program,
+- odczytać output,
+- wysłać klawisz,
+- potwierdzić zakończenie.
+
+Należy rozszerzyć jego użycie na procesy ciągłe, a nie zastępować go zwykłym StartProcess.
+
+
+6. OCHRONA PRZED BLOKUJĄCYMI NARZĘDZIAMI DLA ReadKey
+----------------------------------------------------
+Metody:
+
+RequiresNonBlockingProcessExecution(...)
+GetProcessExecutionPolicyViolation(...)
+
+są dobrym rozwiązaniem.
+
+Nie usuwać istniejących reguł dotyczących:
+- Console.ReadKey,
+- ReadLine,
+- aplikacji interaktywnych,
+- serwerów.
+
+Dodać kategorię procesów ciągłych.
+
+
+7. CHECKPOINTY PRZED I PO TOOL CALLU
+-----------------------------------
+Obecne checkpointy:
+
+BeforeToolCall
+AfterToolCall
+StepCompleted
+Recovery
+FinalGoalAudit
+TaskCompleted
+
+są właściwym fundamentem.
+
+Nie redukować trwałości danych w SQLite. Optymalizować tylko to, jaka część historii wraca do promptu.
+
+
+8. FINAL GOAL AUDIT JAKO OSOBNY ETAP
+------------------------------------
+Final audit w test7 wykrył rzeczywisty brak Console.ReadKey().
+
+Nie usuwać go i nie zastępować samą decyzją modelu complete_task.
+
+Należy zwiększyć jego rygor, ale architektura osobnego audytu jest poprawna.
+
+
+9. ROLLING HORIZON
+------------------
+Sam mechanizm:
+
+mały segment
+-> wykonanie
+-> snapshot postępu
+-> kolejny segment
+
+jest dobry dla długich zadań.
+
+Nie usuwać Rolling Horizon.
+
+Problemem jest:
+- nadmierne segmentowanie prostych zadań,
+- słaba jakość planu,
+- duża liczba evidence,
+- niewłaściwe recovery.
+
+Dla małych zadań planner powinien zakończyć wszystko w jednym segmencie.
+
+
+10. SOFT I HARD CONTEXT COMPRESSION
+-----------------------------------
+Kompresja kontekstu działała i utrzymywała prompt w granicach modelu.
+
+Nie usuwać:
+
+Soft context compression
+Hard context compression
+Context rollover
+
+Zmniejszyć koszt wejścia przez:
+- mniej tool schemas,
+- kompaktowy evidence ledger,
+- brak wielokrotnych historycznych wyników.
+
+
+11. ODDZIELENIE TASKU, PLANU, KROKÓW I SESJI
+--------------------------------------------
+Obecny model danych:
+
+TaskRun
+Plan
+PlanStep
+AgentSession
+Checkpoint
+ToolCall
+Evidence
+SemanticMemory
+
+jest poprawny i przyszłościowy.
+
+Nie upraszczać go do jednej tabeli ani jednego JSON-a.
+
+Problem dotyczy semantyki statusów i momentu aktywacji pamięci, nie samego podziału encji.
+
+
+ZALECENIE ORGANIZACYJNE
+=======================
+
+Nie dodawać całej nowej logiki bezpośrednio do TaskExecutionCoordinator.cs. Plik ma ponad 4000 linii.
+
+Nowe elementy wydzielić co najmniej do:
+
+Application\Requirements\TaskRequirementExtractor.cs
+Application\Requirements\RequirementConstraintValidator.cs
+Application\Evidence\EvidencePolicy.cs
+Application\Evidence\EvidenceLedgerBuilder.cs
+Application\Recovery\RecoveryCauseClassifier.cs
+Application\Recovery\StrategyFailureTracker.cs
+Application\Processes\ProcessExecutionClassifier.cs
+Application\Dependencies\DependencyApiGroundingService.cs
+
+TaskExecutionCoordinator powinien orkiestrwać te serwisy, a nie implementować każdą regułę samodzielnie.

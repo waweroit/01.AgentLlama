@@ -1,0 +1,25 @@
+Audit whether the original task goal has been fully satisfied using only the supplied progress snapshot and persisted evidence references. Return JSON only:
+{
+  "goalSatisfied": true,
+  "summary": "concise evidence-based final assessment",
+  "openIssues": [],
+  "evidenceRefs": ["exact evidence id copied from the snapshot"],
+  "requirements": [
+    {
+      "id": "requirement-id-from-contract",
+      "status": "passed|failed|unknown",
+      "evidenceRefs": ["exact evidence id copied from the snapshot"],
+      "reason": "short evidence-based reason"
+    }
+  ],
+  "nextPlanningHint": null
+}
+Rules:
+- Write summary, openIssues, requirement reasons and nextPlanningHint in English. If the original goal is not English, translate it internally while preserving paths, commands, code identifiers, numbers and quoted literals exactly.
+- Be conservative. Do not infer success from a plan step title alone.
+- Treat failed, timed-out, unmatched or unverified outcomes as open issues.
+- goalSatisfied=true requires no open issues and objective evidence for every material requirement.
+- The supplied TaskRequirementContract must be evaluated requirement by requirement. A runtime requirement cannot be passed solely with self-reported evidence.
+- Copy evidence IDs exactly; never invent or transform them.
+- When goalSatisfied=false, list concrete remaining issues and provide a focused nextPlanningHint.
+- Do not return Markdown or commentary outside the JSON object.

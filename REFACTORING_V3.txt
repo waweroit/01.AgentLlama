@@ -1,0 +1,1246 @@
+REFACTORING V3 - PLAN REFAKTORYZACJI AGENTA LLM
+================================================
+
+Zakres
+------
+Ten dokument opisuje refactoring calego runtime'u agenta poza warstwa WinForms.
+WinForms pozostaje hostem/prezentacja i powinien korzystac z tych samych publicznych
+use case'ow oraz eventow, ale nie jest przedmiotem przebudowy.
+
+Zakres obejmuje:
+- LlamaAgent.Core,
+- LlamaAgent.Application,
+- LlamaAgent.Infrastructure.Llm,
+- LlamaAgent.Infrastructure.Mcp,
+- LlamaAgent.Infrastructure.Sqlite,
+- LlamaAgent.Infrastructure.Logging,
+- prompt contracts i testy runtime'u.
+
+Cel V3
+------
+Obecny agent ma dobre fundamenty: durable storage, checkpointy, natywne tool calle,
+RollingHorizon, FinalGoalAudit, requirement contract, evidence trust level i recovery.
+Nie nalezy tych fundamentow usuwac.
+
+Glowny cel V3 to przeksztalcic obecny duzy orkiestrator w jawny runtime agenta:
+- LLM proponuje decyzje i tool calle,
+- runtime kontroluje stan, evidence, uprawnienia, recovery, checkpointy i finalizacje,
+- faza kroku jest typowana, a nie zgadywana heurystycznie z tekstu,
+- evidence jest kompaktowo prezentowane modelowi, ale pelna historia zostaje w SQLite,
+- realne blockery uzytkownika sa rozdzielone od technicznych stanow recovery.
+
+Inspiracje i zgodnosc z praktykami OpenAI/Anthropic
+---------------------------------------------------
+Dokument opiera sie na kierunku opisanym przez OpenAI i Anthropic:
+
+1. OpenAI Agents SDK:
+   - runner zarzadza petla tool calli,
+   - handoffy pozwalaja delegowac do wyspecjalizowanych agentow,
+   - guardrails waliduja wejscia/wyjscia,
+   - approvals/resumable state pozwalaja zatrzymac wykonanie i wznowic,
+   - tracing obejmuje LLM generations, tool calls, handoffs, guardrails i custom events.
+
+   Zrodla:
+   - https://developers.openai.com/api/docs/guides/agents
+   - https://openai.github.io/openai-agents-python/
+   - https://openai.github.io/openai-agents-python/guardrails/
+   - https://openai.github.io/openai-agents-python/tracing/
+   - https://developers.openai.com/api/docs/guides/evaluation-best-practices
+
+2. Anthropic Building Effective Agents:
+   - agent powinien pobierac ground truth ze srodowiska przez wyniki narzedzi/code execution,
+   - agent moze pauzowac przy checkpointach lub blockerach,
+   - autonomia wymaga guardrails, testow i warunkow stopu,
+   - wzorce Planner/Executor, Orchestrator-Workers i Evaluator-Optimizer nalezy dodawac,
+     gdy realnie poprawiaja wynik, a nie jako dekoracje architektoniczna.
+
+   Zrodla:
+   - https://www.anthropic.com/engineering/building-effective-agents
+   - https://www.anthropic.com/engineering/writing-tools-for-agents
+
+3. Wspolny wniosek:
+   Produkcyjny agent nie powinien byc "duzym promptem".
+   Powinien byc kontrolowanym, trwalym runtime'em, w ktorym LLM jest niedeterministycznym
+   decydentem, ale deterministyczny kod pilnuje granic, prawdy, uprawnien i wznowien.
+
+
+Diagnoza Aktualnego Stanu
+=========================
+
+Co dziala dobrze
+----------------
+1. Durable storage i checkpointy.
+   Stan taska, planu, krokow, sesji, tool calli, checkpointow, summaries i memory jest
+   trwaly w SQLite. To jest zgodne z produkcyjnym wzorcem agentow: wykonanie moze
+   zostac przerwane i wznowione.
+
+2. Natywne tool calle.
+   Runtime nie wykonuje narzedzia na podstawie tekstu "Calling local__...".
+   To jest poprawne i nalezy zachowac. Model musi wyemitowac natywny tool_call.
+
+3. Evidence-backed completion.
+   complete_step i complete_task wymagaja evidence refs albo jawnego no-tool marker.
+   Runtime waliduje, czy evidence istnieje i czy tool call zakonczyl sie poprawnie.
+
+4. RequirementContract.
+   TaskRequirementContract przenosi czesc intencji uzytkownika do trwalej struktury:
+   required artifacts, forbidden mechanisms, runtime assertions, required evidence.
+
+5. EvidenceTrustLevel.
+   Runtime rozroznia Informational, SelfReported, Observed i Verified.
+   To jest konieczne, bo LLM ma tendencje do traktowania wlasnych deklaracji jak dowodu.
+
+6. Artifact validation.
+   Naruszenia typu Random/simulated values/nested project moga odrzucic artifact evidence
+   bez falszywego oznaczania tool calla jako technicznie nieudanego.
+
+7. RollingHorizon.
+   Segmentowe planowanie jest dobre dla lokalnego LLM: mniejszy plan, wiecej ground truth,
+   mniej zgadywania, mozliwosc replanu po realnym stanie workspace.
+
+8. FinalGoalAudit.
+   Osobny audit koncowy jest dobrym wzorcem evaluator-optimizer.
+   Model wykonawczy nie powinien sam decydowac o finalnym sukcesie bez audytu.
+
+9. AutomaticRecovery.
+   Runtime probuje kontynuowac po bledach technicznych i po niepoprawnych decyzjach modelu,
+   zamiast wymagac recznego Resume po kazdym drobnym potknieciu.
+
+
+Glowne problemy
+---------------
+1. Koncentracja odpowiedzialnosci.
+   TaskExecutionCoordinator.cs ma okolo 4594 linie i jest jednoczesnie:
+   - lifecycle managerem taska,
+   - plannerem,
+   - step executorem,
+   - tool pipeline,
+   - recovery managerem,
+   - context managerem,
+   - walidatorem decyzji,
+   - policy engine,
+   - integratorem memory,
+   - integratorem evidence.
+
+   To utrudnia testowanie, zmiane zachowania i rozumienie przeplywu.
+
+2. Heurystyczne rozpoznawanie fazy.
+   StepScopePolicy, DependencyResearchPolicy, SelectRelevantTools i process policy
+   rozpoznaja fazy po fragmentach tekstu, nazwach narzedzi i argumentach.
+   To dziala jako guard rail, ale bedzie coraz mniej przewidywalne.
+
+3. Typowe slabosci LLM.
+   Agent nadal musi byc chroniony przed:
+   - przedwczesnym complete_step,
+   - "research" bez realnego researchu,
+   - zgadywaniem API bibliotek,
+   - petlami create/list/inspect/build,
+   - tworzeniem zagniezdzonych projektow,
+   - myleniem self-reported evidence z runtime evidence,
+   - decision=continue bez tool calla i bez zmiany stanu.
+
+4. Pomieszana semantyka statusow.
+   Blocked moze znaczyc:
+   - realny blocker wymagajacy czlowieka,
+   - techniczna blokada kroku, ktora AutomaticRecovery zaraz podejmie,
+   - policy rejection po powtorzeniach.
+
+   Docelowo trzeba rozdzielic "czekamy na uzytkownika" od "runtime zmienia strategie".
+
+5. Evidence w promptach jest nadal zbyt surowe.
+   Pelna historia jest potrzebna w SQLite, ale model powinien dostawac ledger:
+   najnowszy build, najnowszy runtime observation, aktualny source revision,
+   rejected artifacts, verified API facts, open issues, rejected strategies.
+
+6. Brak jawnego ArtifactRegistry.
+   Runtime juz wykrywa problem z kanonicznym katalogiem projektu, ale nie ma jednego
+   zrodla prawdy typu: project directory, csproj, entrypoint, target framework, package state.
+
+7. Recovery nie jest jeszcze wystarczajaco zalezne od przyczyny.
+   Niedostepny LLM, MCP timeout, context overflow, compiler failure, dependency API mismatch
+   i requirement violation wymagaja roznych strategii.
+
+
+Aktualny Flow Taska
+===================
+
+1. Start taska
+--------------
+Metoda: TaskExecutionCoordinator.StartTaskAsync
+
+Aktualnie:
+1. Walidacja title, goal, workspace.
+2. Ekstrakcja preliminary TaskRequirementContract z goal.
+3. GenerateInitialPlanWithRetryAsync.
+4. SelectOperatingGoal.
+5. Ekstrakcja docelowego TaskRequirementContract.
+6. CreateTaskWithPlanAsync w SQLite.
+7. SaveTaskRequirementContractAsync.
+8. CaptureMcpSnapshotsAsync.
+9. Publish "Plan created. Starting task."
+10. Fire-and-forget RunTaskOwnedAsync.
+
+Ocena:
+Flow jest zasadniczo dobry. Problemem jest to, ze planning, requirements, MCP snapshot
+i start runtime'u sa w jednym koordynatorze. Start taska powinien zostac przeniesiony
+do TaskRuntime/TaskStarter, a generowanie planu do PlanningService.
+
+
+2. Glowna petla runtime'u
+-------------------------
+Metoda: TaskExecutionCoordinator.RunTaskOwnedAsync
+
+Aktualnie:
+1. Rejestruje aktywny run w _activeRuns.
+2. Czeka na globalny _agentGate.
+3. W petli laduje ActiveTaskState.
+4. Zatrzymuje sie dla Completed, Cancelled, Paused.
+5. Dla Blocked/Failed/Recovering lub Blocked/Failed step buduje AutomaticRecoveryException.
+6. W przeciwnym razie uruchamia RunLoopAsync.
+7. Jesli RunLoopAsync wraca bez terminalnego wyniku, traktuje to jako recovery cause.
+8. Przy AutomaticRecoveryEnabled przechodzi do Recovering, backoff, RecoverAutomaticallyAsync.
+
+Ocena:
+Koncepcja jest dobra: runtime nie konczy sie po technicznym potknieciu.
+Problemem jest brak typed RecoveryCause i brak rozdzielenia statusu widocznego dla UI
+od technicznego statusu runtime'u.
+
+
+3. Petla planu/krokow
+---------------------
+Metoda: TaskExecutionCoordinator.RunLoopAsync
+
+Aktualnie:
+1. Pobiera katalog narzedzi MCP.
+2. Laduje state.
+3. Jesli task jest Paused/Cancelled/Completed/Failed, wychodzi.
+4. Wybiera pierwszy step Pending/Ready/Running.
+5. Jesli brak kroku:
+   - RollingHorizon: AdvanceRollingHorizonAsync,
+   - FullPlan: CompleteTaskAsync.
+6. Ustawia step jako Running.
+7. ExecuteStepAsync.
+
+Ocena:
+To jest poprawna petla planu. Powinna zostac jako wzorzec, ale przeniesiona do TaskRunner
+lub PlanExecutionLoop. AdvanceRollingHorizonAsync powinno nalezec do PlanningService.
+
+
+4. Granica RollingHorizon
+-------------------------
+Metoda: TaskExecutionCoordinator.AdvanceRollingHorizonAsync
+
+Aktualnie:
+1. LoadPlanHistoryAsync.
+2. LoadToolOutcomesAsync.
+3. RollingProgressSnapshotBuilder.Build.
+4. Checkpoint PlanSegmentCompleted.
+5. Jesli segment finalny: AuditFinalGoalAsync.
+6. Jesli audit goalSatisfied i brak open issues: CompleteTaskAsync.
+7. W przeciwnym razie sprawdza max segments.
+8. GenerateNextPlanSegmentAsync.
+9. Anti-loop przez PlanningFingerprint.
+10. RevisePlanAsync.
+11. Opcjonalny RolloverSessionAsync.
+12. Checkpoint PlanSegmentPlanned.
+
+Ocena:
+Nie przebudowywac koncepcyjnie. To jest zgodne z praktykami Anthropic: agent zbiera
+ground truth z narzedzi i planuje dalej na podstawie stanu srodowiska.
+Refactoring powinien wydzielic:
+- RollingPlanner,
+- ProgressSnapshotService,
+- FinalGoalAuditor,
+- PlanAntiLoopGuard.
+
+
+5. Petla kroku
+--------------
+Metoda: TaskExecutionCoordinator.ExecuteStepAsync
+
+Aktualnie:
+1. SelectRelevantTools.
+2. BuildStepMessagesAsync.
+3. LoadKnownEvidenceIdsAsync.
+4. LoadRequirementContractAsync.
+5. LoadToolAttemptsAsync.
+6. Buduje liczniki repeated failed tool calls i fire-and-forget.
+7. Dla kazdej tury:
+   - normalizacja rozmowy,
+   - token count,
+   - context compression/rollover,
+   - LLM CompleteAsync,
+   - jesli tool_call: przejscie przez tool pipeline,
+   - jesli JSON decision: walidacja i zmiana stanu.
+
+Ocena:
+To serce runtime'u, ale ma za duzo odpowiedzialnosci.
+Powinno stac sie malym StepExecutor, ktory orkiestruje:
+- StepPromptBuilder,
+- ToolSelector,
+- ToolCallPipeline,
+- DecisionRouter,
+- ContextWindowManager,
+- StepPolicyEngine.
+
+
+6. Tool call pipeline
+---------------------
+Fragment ExecuteStepAsync.
+
+Aktualnie:
+1. Akceptuje tylko pierwszy tool call.
+2. Sprawdza czy tool jest w activeTools.
+3. StepScopePolicy.
+4. Fire-and-forget repeat guard.
+5. Repeated identical failed tool call guard.
+6. DependencyResearchPolicy.
+7. ProcessExecutionPolicy.
+8. Permission.
+9. RecordToolCallRequestedAsync.
+10. Checkpoint BeforeToolCall.
+11. MarkToolCallDispatchedAsync.
+12. mcpToolService.CallToolAsync.
+13. CompleteToolCallAsync.
+14. EvidencePolicy.Classify.
+15. RequirementConstraintValidator.
+16. RecordToolArtifactValidationAsync.
+17. Checkpoint AfterToolCall.
+18. Dodanie tool result do messages.
+
+Ocena:
+To jest bardzo dobry pipeline, ale powinien byc osobnym ToolCallPipeline.
+OpenAI/Anthropic zgodnie promuja tool loop zarzadzany przez runtime i guardrails wokol
+tool usage. Ten fragment jest blisko best practice, ale wymaga modularyzacji.
+
+
+7. Decision pipeline
+--------------------
+Fragment ExecuteStepAsync switch(decision.Decision).
+
+Aktualnie:
+- continue bez tool calla jest odrzucany jako no-op,
+- complete_step wymaga evidence i successCriteriaMet,
+- revise_plan wymaga pelnego planRevision,
+- blocked/fail_task wymagaja blocker object,
+- complete_task nie omija pozostalych krokow,
+- w RollingHorizon complete_task przechodzi przez final audit.
+
+Ocena:
+Kierunek jest poprawny. DecisionValidator powinien byc osobnym komponentem.
+Walidacja decyzji to guardrail outputowy, zgodny z OpenAI Agents SDK guardrails.
+
+
+Docelowy Flow Po Refactoringu
+=============================
+
+Zasada nadrzedna
+----------------
+Flow nie powinien byc rewolucyjnie zmieniony. Nalezy zachowac:
+- durable state,
+- checkpointy,
+- RollingHorizon,
+- FinalGoalAudit,
+- native tool calls,
+- evidence-backed completion,
+- automatic recovery.
+
+Zmienia sie struktura odpowiedzialnosci i typowanie faz.
+
+
+Docelowy flow - overview
+------------------------
+
+User goal
+-> TaskRuntime.StartTaskAsync
+-> RequirementService.ExtractAndPersist
+-> PlanningService.GenerateInitialSegment
+-> StateStore.CreateTaskGraph
+-> TaskRunner.Run
+-> StepExecutor.Execute current typed step
+-> ToolCallPipeline albo DecisionRouter
+-> Step completed / plan revised / pause / recovery
+-> RollingPlanningBoundary
+-> FinalGoalAudit
+-> Completed albo next segment
+
+
+Docelowy flow - szczegolowy
+---------------------------
+
+1. TaskRuntime.StartTaskAsync
+   Odpowiedzialnosc:
+   - walidacja wejscia,
+   - utworzenie TaskRunId,
+   - zapis settings snapshot,
+   - uruchomienie planowania,
+   - start TaskRunner.
+
+   Nie powinien:
+   - parsowac planu,
+   - walidowac decision JSON,
+   - wykonywac narzedzi,
+   - budowac promptow kroku.
+
+2. RequirementService
+   Odpowiedzialnosc:
+   - ekstrakcja TaskRequirementContract,
+   - zapis wersji kontraktu,
+   - budowa prompt instruction dla wymagan,
+   - walidacja planu przeciwko forbidden mechanisms,
+   - zapewnienie, ze final audit ocenia requirement per requirement.
+
+3. PlanningService
+   Odpowiedzialnosc:
+   - GenerateInitialPlan/Segment,
+   - GenerateNextPlanSegment,
+   - ParsePlanResponseWithRepair,
+   - PreparePlanDraft,
+   - PlanConstraintValidation,
+   - StepKind assignment.
+
+   Planner powinien zwracac kroki z typem:
+   - ScaffoldProject,
+   - AddDependency,
+   - DependencyResearch,
+   - ApiGrounding,
+   - Implement,
+   - Build,
+   - RuntimeVerify,
+   - ArtifactInspect,
+   - Cleanup,
+   - FinalReport,
+   - Generic.
+
+   Jesli format planu nie zostanie od razu zmieniony w SQLite, StepKind moze byc
+   najpierw zapisywany w PlanStep metadata JSON, a potem jako kolumna.
+
+4. TaskRunner
+   Odpowiedzialnosc:
+   - jedna aktywna petla taska,
+   - status lifecycle,
+   - pause/cancel/completed boundaries,
+   - wywolanie PlanExecutionLoop,
+   - delegacja recovery do RecoveryManager.
+
+5. PlanExecutionLoop
+   Odpowiedzialnosc:
+   - wybranie aktualnego kroku,
+   - ustawienie kroku Running,
+   - wywolanie StepExecutor,
+   - przejscie do RollingPlanningBoundary, gdy segment sie skonczyl.
+
+6. StepExecutor
+   Odpowiedzialnosc:
+   - wykonanie jednej proby kroku,
+   - limit tur,
+   - komunikacja z LLM,
+   - przekazanie tool call do ToolCallPipeline,
+   - przekazanie decision JSON do DecisionRouter,
+   - zwrocenie StepExecutionOutcome.
+
+   StepExecutionOutcome:
+   - StepCompleted,
+   - PlanRevised,
+   - TaskCompleted,
+   - PausedForUser,
+   - RecoverableFailure,
+   - WaitingForService,
+   - Cancelled.
+
+7. StepPromptBuilder
+   Odpowiedzialnosc:
+   - system prompts,
+   - requirement instruction,
+   - typed step instruction,
+   - semantic memory context,
+   - evidence ledger,
+   - bounded recent messages,
+   - tool policy instructions.
+
+   Nie powinien ladowac losowych historii tool calli bez ledgera.
+
+8. ToolSelector
+   Odpowiedzialnosc:
+   - wybor narzedzi po StepKind,
+   - scoring po celu,
+   - twarde limity per faza,
+   - minimalizacja schema budget.
+
+   Przyklady:
+   - ScaffoldProject: create_directory, create_dot_net_project, inspect_dot_net_project,
+     read_text_file, delete/move tylko przy cleanup.
+   - DependencyResearch: web_search/open_url, dotnet package search, API inspection.
+   - AddDependency: dotnet add package, dotnet restore, inspect csproj.
+   - ApiGrounding: inspect assembly public API, docs/open_url, minimal compile probe.
+   - Build: dotnet_build, read build output, inspect project.
+   - RuntimeVerify: start_managed_process, read output, stop/wait/status.
+
+9. ToolCallPipeline
+   Odpowiedzialnosc:
+   - tool availability,
+   - tool policy guardrails,
+   - permission,
+   - before/after checkpoint,
+   - dispatch MCP,
+   - persistence,
+   - evidence trust classification,
+   - artifact validation,
+   - event/tracing span.
+
+   Powinien zwracac ToolCallPipelineResult:
+   - Executed(result, evidenceId, trustLevel, artifactValidation),
+   - Rejected(policyViolation),
+   - PermissionDenied,
+   - ToolUnavailable,
+   - ServiceFailure(recoveryCause).
+
+10. DecisionRouter + DecisionValidator
+    Odpowiedzialnosc:
+    - parse decision,
+    - walidacja decision shape,
+    - walidacja evidence,
+    - walidacja blocker,
+    - walidacja revise_plan,
+    - decyzja o state transition.
+
+11. EvidenceLedgerBuilder
+    Odpowiedzialnosc:
+    - budowa kompaktowego obrazu dowodow,
+    - oddzielenie pelnej historii od prompt context,
+    - wybieranie najnowszych/najwazniejszych faktow.
+
+    Ledger powinien zawierac:
+    - LatestSuccessfulBuild,
+    - LatestBuildFailure,
+    - CurrentSourceRevision,
+    - LatestRuntimeObservation,
+    - LatestRuntimeFailure,
+    - VerifiedApiFacts,
+    - PackageResearchFindings,
+    - RequirementViolations,
+    - RejectedArtifacts,
+    - RejectedStrategies,
+    - OpenIssues,
+    - KnownEvidenceIds.
+
+12. ArtifactRegistry
+    Odpowiedzialnosc:
+    - kanoniczny project directory,
+    - csproj path,
+    - entrypoint path,
+    - target framework,
+    - project name,
+    - current source revision/fingerprint,
+    - active package references,
+    - nested project pollution state.
+
+    Runtime i narzedzia nie powinny zgadywac sciezek po pierwszym ustaleniu artefaktu.
+
+13. ProcessExecutionClassifier
+    Odpowiedzialnosc:
+    - klasyfikacja procesu:
+      Finite,
+      Interactive,
+      ContinuousSampling,
+      Service,
+      UiApplication.
+    - wybor bezpiecznego sposobu uruchomienia,
+    - zakaz blocking run dla procesow bez naturalnego konca.
+
+14. RecoveryManager
+    Odpowiedzialnosc:
+    - startup recovery,
+    - runtime recovery,
+    - backoff,
+    - recovery session,
+    - retry current step,
+    - replan only when cause requires strategy change,
+    - pause when write effect is unknown.
+
+15. RecoveryCauseClassifier
+    Odpowiedzialnosc:
+    - klasyfikacja:
+      LlmUnavailable,
+      LlmLoading,
+      LlmInvalidResponse,
+      McpUnavailable,
+      ToolTimeout,
+      ContextOverflow,
+      CompilerFailure,
+      DependencyApiMismatch,
+      RequirementViolation,
+      RepeatedNoOp,
+      RepeatedToolFailure,
+      RepeatedStrategyFailure,
+      UnknownWriteOutcome,
+      UserInputRequired,
+      Unknown.
+
+    Przyklady zachowania:
+    - LlmUnavailable: WaitingForLlm + health check + backoff, bez replanu.
+    - McpUnavailable: WaitingForMcp + reconnect, bez zmiany planu.
+    - ContextOverflow: compression/rollover/tool schema reduction.
+    - DependencyApiMismatch: ApiGrounding step albo strategy shift.
+    - RequirementViolation: correct artifact, bez complete_step.
+    - UnknownWriteOutcome: pause for user decision.
+
+16. StrategyFailureTracker
+    Odpowiedzialnosc:
+    - fingerprint strategii, nie tylko toolName+arguments,
+    - wykrywanie powtarzanego wzorca porazki.
+
+    Fingerprint powinien obejmowac:
+    - StepKind,
+    - operation type,
+    - target artifact,
+    - package id/version,
+    - API members/types,
+    - compiler error cluster,
+    - tool family,
+    - intended result.
+
+
+Zmiany w Modelach Domenowych
+============================
+
+1. StepKind
+-----------
+Dodac enum w Core:
+
+public enum PlanStepKind
+{
+    Generic,
+    ScaffoldProject,
+    AddDependency,
+    DependencyResearch,
+    ApiGrounding,
+    Implement,
+    Build,
+    RuntimeVerify,
+    ArtifactInspect,
+    Cleanup,
+    FinalReport
+}
+
+PlanStep powinien miec StepKind lub MetadataJson zawierajacy StepKind.
+Najpierw mozna dodac kolumne nullable/default Generic.
+
+
+2. Runtime status rozdzielony od user-facing status
+---------------------------------------------------
+Obecne TaskRunStatus mozna zachowac kompatybilnie, ale wprowadzic runtime substatus:
+
+public enum TaskRuntimePhase
+{
+    Idle,
+    Planning,
+    RunningStep,
+    PlanningNextSegment,
+    AuditingFinalGoal,
+    Recovering,
+    WaitingForLlm,
+    WaitingForMcp,
+    WaitingForUser,
+    PausedByUser,
+    Cancelling,
+    Completed,
+    Failed
+}
+
+TaskRunStatus.Blocked powinien docelowo znaczyc realny stan wymagajacy interwencji
+albo terminalne zatrzymanie przy wylaczonym AutomaticRecovery.
+Techniczne "blocked but recoverable" powinno byc RecoveryCause + TaskRuntimePhase.Recovering.
+
+
+3. EvidenceLedger
+-----------------
+Dodac modele:
+
+public sealed record EvidenceLedger(
+    EvidenceItem? LatestSuccessfulBuild,
+    EvidenceItem? LatestBuildFailure,
+    EvidenceItem? CurrentSourceRevision,
+    EvidenceItem? LatestRuntimeObservation,
+    EvidenceItem? LatestRuntimeFailure,
+    IReadOnlyList<DependencyApiFacts> VerifiedApiFacts,
+    IReadOnlyList<PackageResearchFinding> PackageResearchFindings,
+    IReadOnlyList<RequirementViolation> RequirementViolations,
+    IReadOnlyList<RejectedArtifact> RejectedArtifacts,
+    IReadOnlyList<RejectedStrategy> RejectedStrategies,
+    IReadOnlyList<string> OpenIssues,
+    IReadOnlyList<string> KnownEvidenceIds);
+
+Ledger moze byc budowany z ToolCalls, PlanSteps, Checkpoints i ArtifactRegistry.
+Nie musi od razu byc osobna tabela, ale warto zapisywac snapshot ledgera przy:
+- context rollover,
+- plan segment boundary,
+- final audit,
+- recovery.
+
+
+4. ArtifactRegistry
+-------------------
+Dodac:
+
+public sealed record TaskArtifact(
+    string Id,
+    string TaskRunId,
+    string ArtifactType,
+    string CanonicalPath,
+    string MetadataJson,
+    bool IsCurrent,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
+
+Minimalne artifact types:
+- DotNetProject,
+- SourceFile,
+- BuildOutput,
+- RuntimeProcess,
+- PackageReference,
+- ApiFacts,
+- FinalReport.
+
+SQLite:
+- TaskArtifacts table,
+- index TaskRunId, ArtifactType, IsCurrent.
+
+
+5. DependencyApiFacts
+---------------------
+Dodac:
+
+public sealed record DependencyApiFacts(
+    string PackageId,
+    string PackageVersion,
+    IReadOnlyList<string> VerifiedTypes,
+    IReadOnlyList<string> VerifiedMembers,
+    IReadOnlyList<string> EvidenceRefs);
+
+Powiazac z EvidenceLedger i ArtifactRegistry.
+
+
+6. RecoveryCause
+----------------
+Dodac:
+
+public enum RecoveryCause
+{
+    LlmUnavailable,
+    LlmLoading,
+    LlmInvalidResponse,
+    McpUnavailable,
+    ToolTimeout,
+    ContextOverflow,
+    CompilerFailure,
+    DependencyApiMismatch,
+    RequirementViolation,
+    RepeatedNoOp,
+    RepeatedToolFailure,
+    RepeatedStrategyFailure,
+    UnknownWriteOutcome,
+    UserInputRequired,
+    Unknown
+}
+
+Mozna dodac RecoveryEvents table albo zapisywac jako CheckpointKind.Recovery z typowanym JSON.
+
+
+Proponowana Struktura Application
+=================================
+
+src/LlamaAgent.Application/Runtime
+----------------------------------
+- TaskRuntime.cs
+- TaskRunner.cs
+- PlanExecutionLoop.cs
+- TaskRunRegistry.cs
+- TaskRuntimeEvents.cs
+
+src/LlamaAgent.Application/Planning
+------------------------------------
+- PlanningService.cs
+- RollingPlanningBoundary.cs
+- ProgressSnapshotService.cs
+- FinalGoalAuditor.cs
+- PlanValidator.cs
+- PlanStepKindClassifier.cs
+- PlanAntiLoopGuard.cs
+
+src/LlamaAgent.Application/Steps
+---------------------------------
+- StepExecutor.cs
+- StepPromptBuilder.cs
+- StepExecutionOutcome.cs
+- StepPolicyEngine.cs
+- StepInstructionCatalog.cs
+
+src/LlamaAgent.Application/Tools
+---------------------------------
+- ToolSelector.cs
+- ToolCallPipeline.cs
+- ToolPolicyEngine.cs
+- ToolResultContextFormatter.cs
+- ToolPermissionCoordinator.cs
+
+src/LlamaAgent.Application/Decisions
+-------------------------------------
+- DecisionRouter.cs
+- DecisionValidator.cs
+- DecisionRepairPromptBuilder.cs
+- BlockerValidator.cs
+- CompletionEvidenceValidator.cs
+
+src/LlamaAgent.Application/Evidence
+------------------------------------
+- EvidencePolicy.cs (juz istnieje)
+- EvidenceLedgerBuilder.cs
+- EvidenceTrustValidator.cs
+- EvidenceReferenceResolver.cs
+
+src/LlamaAgent.Application/Artifacts
+-------------------------------------
+- ArtifactRegistry.cs
+- DotNetProjectArtifactDetector.cs
+- ArtifactConstraintValidator.cs
+
+src/LlamaAgent.Application/Recovery
+------------------------------------
+- RecoveryManager.cs
+- StartupRecoveryService.cs
+- RecoveryCauseClassifier.cs
+- StrategyFailureTracker.cs
+- RecoveryPromptBuilder.cs
+
+src/LlamaAgent.Application/Processes
+-------------------------------------
+- ProcessExecutionClassifier.cs
+- ProcessExecutionPolicy.cs
+
+src/LlamaAgent.Application/Dependencies
+----------------------------------------
+- DependencyResearchPolicy.cs (juz istnieje)
+- ConcreteApiEvidencePolicy.cs (juz istnieje)
+- DependencyApiGroundingService.cs
+- PackageResearchEvidenceValidator.cs
+
+
+Co Zostawic Bez Rewolucji
+=========================
+
+1. RollingHorizon.
+   Nie usuwac. Refactor do PlanningService, ale nie zmieniac idei.
+
+2. SQLite jako source of truth.
+   Nie przenosic stanu do pamieci ani jednego JSON-a.
+
+3. Native tool calls.
+   Nie wykonywac narzedzi z narracji modelu.
+
+4. FinalGoalAudit.
+   Zachowac jako osobny etap, wzmocnic requirement-per-requirement.
+
+5. EvidenceTrustLevel.
+   Rozwijac, nie usuwac.
+
+6. ArtifactValidation.
+   Rozwijac do ArtifactRegistry, nie usuwac.
+
+7. AutomaticRecovery.
+   Zachowac, ale uzaleznic od RecoveryCause.
+
+8. Checkpoint BeforeToolCall/AfterToolCall.
+   Zachowac. To jest fundament bezpiecznego recovery.
+
+
+Plan Wdrozenia
+==============
+
+P0 - Stabilizacja granic i test harness
+---------------------------------------
+Cel: przygotowac refactoring bez zmiany zachowania.
+
+1. Dodac testy characterization dla aktualnego flow:
+   - StartTask tworzy requirement contract i plan.
+   - ExecuteStep wykonuje tool call z Before/After checkpoint.
+   - complete_step bez evidence jest odrzucany.
+   - continue bez tool calla jest odrzucany.
+   - RollingHorizon wykonuje final audit przed Completed.
+   - Blocked/Failed przy AutomaticRecoveryEnabled przechodzi do recovery.
+
+2. Dodac trace/event model niezalezny od UI:
+   - TaskStarted,
+   - PlanGenerated,
+   - StepStarted,
+   - LlmRequested,
+   - ToolRequested,
+   - ToolCompleted,
+   - DecisionRejected,
+   - StepCompleted,
+   - RecoveryStarted,
+   - PlanSegmentCompleted,
+   - FinalAuditCompleted,
+   - TaskCompleted.
+
+3. Ustalic publiczny facade dla WinForms:
+   - StartTaskAsync,
+   - PauseTaskAsync,
+   - ResumeTaskAsync,
+   - CancelTaskAsync,
+   - LoadTaskAsync,
+   - LoadPlanHistoryAsync,
+   - event Updated.
+
+
+P1 - Wydzielenie bez zmiany semantyki
+-------------------------------------
+Cel: rozbic TaskExecutionCoordinator na komponenty, zachowujac zachowanie.
+
+1. Wydzielic ToolCallPipeline.
+   Przeniesc:
+   - availability check,
+   - permission,
+   - RecordToolCallRequested,
+   - checkpoints,
+   - MCP dispatch,
+   - Complete/FailToolCall,
+   - EvidencePolicy,
+   - RequirementConstraintValidator,
+   - message formatting.
+
+2. Wydzielic DecisionValidator.
+   Przeniesc:
+   - GetCompletionValidationErrorAsync,
+   - GetBlockingValidationError,
+   - plan revision validation,
+   - no-op continue validation.
+
+3. Wydzielic StepPromptBuilder.
+   Przeniesc:
+   - BuildStepMessagesAsync,
+   - semantic memory context,
+   - requirement instruction,
+   - research/process/scaffold instructions.
+
+4. Wydzielic ToolSelector.
+   Przeniesc SelectRelevantTools i DetermineToolSchemaBudget.
+
+5. Wydzielic ContextWindowManager.
+   Przeniesc:
+   - token count decisions,
+   - soft/hard compression,
+   - session rollover packet creation.
+
+Kryterium P1:
+- TaskExecutionCoordinator spada ponizej okolo 1200-1500 linii.
+- Testy zachowania przechodza bez zmiany publicznego API.
+
+
+P2 - Typed StepKind zamiast heurystyk
+-------------------------------------
+Cel: ograniczyc zgadywanie fazy po stringach.
+
+1. Dodac PlanStepKind do Core.
+2. Zaktualizowac planner prompt:
+   - kazdy step musi miec kind,
+   - kind musi odpowiadac mierzalnemu rezultatowi.
+3. ParsePlan musi czytac kind.
+4. PreparePlanDraft waliduje kind.
+5. StepScopePolicy i DependencyResearchPolicy uzywaja StepKind jako podstawy,
+   a heurystyki tylko jako fallback dla starych taskow.
+6. ToolSelector wybiera tool schemas po StepKind.
+
+Kryterium P2:
+- Krok "Add LibreHardwareMonitorLib NuGet Package" nie jest traktowany jako research,
+  jesli kind=AddDependency.
+- Krok ScaffoldProject nie dziedziczy researchu z oryginalnego goal.
+- Build step po sukcesie builda nie mieli create/list/inspect.
+
+
+P3 - EvidenceLedger
+-------------------
+Cel: zmniejszyc koszt promptu i poprawic jakosc final audit/recovery.
+
+1. Dodac EvidenceLedgerBuilder.
+2. W StepPromptBuilder zastapic surowa historie evidence ledgerem.
+3. W RollingProgressSnapshot dodac skondensowany ledger.
+4. FinalGoalAudit dostaje:
+   - TaskRequirementContract,
+   - EvidenceLedger,
+   - ProgressSnapshot,
+   - ArtifactRegistry state.
+5. CompletionEvidenceValidator uzywa ledgera do szybkiej walidacji.
+
+Kryterium P3:
+- Model widzi najwazniejsze evidence, a nie dziesiatki historycznych tool resultow.
+- Final audit potrafi powiedziec, ktore wymaganie nie ma Observed/Verified evidence.
+
+
+P4 - ArtifactRegistry
+---------------------
+Cel: wyeliminowac zgadywanie sciezek i nested project loops.
+
+1. Dodac TaskArtifacts table.
+2. Po create_dot_net_project/dotnet new/inspect_dot_net_project aktualizowac DotNetProject artifact.
+3. Po read/write/replace aktualizowac SourceFile artifact i source fingerprint.
+4. Po dotnet add package aktualizowac PackageReference artifact.
+5. Po API inspection aktualizowac ApiFacts artifact.
+6. ToolSelector i StepPromptBuilder korzystaja z ArtifactRegistry.
+
+Kryterium P4:
+- Build/run/package commands targetuja kanoniczny project directory.
+- Nested project pollution jest jawnie stanem ArtifactRegistry.
+- Agent nie tworzy alternatywnych katalogow obok wymaganego projektu.
+
+
+P5 - RecoveryCause i RecoveryManager
+------------------------------------
+Cel: recovery zalezne od przyczyny.
+
+1. Dodac RecoveryCauseClassifier.
+2. RecoverAutomaticallyAsync przeniesc do RecoveryManager.
+3. Startup recovery przeniesc do StartupRecoveryService.
+4. Wprowadzic TaskRuntimePhase:
+   - WaitingForLlm,
+   - WaitingForMcp,
+   - Recovering,
+   - WaitingForUser.
+5. Replan tylko dla przyczyn strategii:
+   - DependencyApiMismatch,
+   - RepeatedStrategyFailure,
+   - RequirementViolation bez poprawy,
+   - RepeatedNoOp.
+6. Nie replanowac dla:
+   - LlmUnavailable,
+   - LlmLoading,
+   - McpUnavailable,
+   - transient timeout.
+
+Kryterium P5:
+- Awaria llama-server nie generuje nowego planu.
+- MCP unavailable nie zmienia strategii implementacji.
+- Compiler API mismatch prowadzi do ApiGrounding albo strategy shift.
+
+
+P6 - StrategyFailureTracker
+---------------------------
+Cel: wykryc powtarzana zla strategie mimo drobnych zmian tool calla.
+
+1. Dodac RejectedStrategy model.
+2. Budowac fingerprint z:
+   - StepKind,
+   - package,
+   - API member/type,
+   - compiler error cluster,
+   - target artifact,
+   - operation family.
+3. Po 2-3 powtorzeniach odrzucic dalsze proby tej strategii.
+4. RecoveryManager generuje instrukcje zmiany strategii albo ApiGrounding.
+
+Kryterium P6:
+- Po kilku CS1061 dla podobnego API model nie zgaduje kolejnych nazw memberow.
+- Runtime wymusza inspection/minimal compile probe.
+
+
+P7 - Eval suite i regression traces
+-----------------------------------
+Cel: mierzyc agenta jak system agentowy, nie tylko kompilowac kod.
+
+1. Dodac eval/test tasks:
+   - simple scaffold,
+   - package add,
+   - API research,
+   - build failure recovery,
+   - runtime continuous sampling,
+   - forbidden mechanism,
+   - nested project recovery,
+   - no-op continue,
+   - premature complete_step,
+   - unavailable LLM/MCP.
+
+2. Metryki:
+   - task completion rate,
+   - tool call count,
+   - repeated tool call count,
+   - invalid decision count,
+   - recovery count by cause,
+   - evidence trust coverage,
+   - final audit pass/fail per requirement,
+   - prompt token usage.
+
+3. Trace export:
+   - JSONL trace per task,
+   - spans dla LLM/tool/guardrail/recovery,
+   - stable correlation ids.
+
+Kryterium P7:
+- Kazda zmiana policy ma test regresji.
+- Optymalizacja promptow/narzedzi jest mierzona, a nie oceniana "na oko".
+
+
+Docelowe Statusy i Semantyka
+============================
+
+Obecne TaskRunStatus mozna utrzymac dla kompatybilnosci:
+- Draft,
+- Planning,
+- Running,
+- Paused,
+- Blocked,
+- Completed,
+- Failed,
+- Cancelled,
+- Recovering.
+
+Ale runtime powinien miec dodatkowy TaskRuntimePhase.
+
+Zasada:
+- Paused: uzytkownik pauzuje albo potrzebna jest decyzja czlowieka.
+- WaitingForUser: system czeka na input/approval/unknown write outcome.
+- Recovering: runtime aktywnie naprawia blad techniczny lub strategie.
+- WaitingForLlm/WaitingForMcp: infrastruktura niedostepna, bez replanu.
+- Blocked: realny blocker, gdy recovery nie jest wlaczone albo blocker wymaga czlowieka.
+
+UI moze dalej mapowac te stany do prostych etykiet, ale Application musi rozumiec roznice.
+
+
+Prompt Contracts Po V3
+======================
+
+Planner response powinien zawierac:
+
+{
+  "goal": "...",
+  "planningSummary": "...",
+  "segmentGoal": "...",
+  "isFinalSegment": false,
+  "nextPlanningHint": "...",
+  "segmentNumber": 1,
+  "steps": [
+    {
+      "kind": "ScaffoldProject",
+      "title": "...",
+      "objective": "...",
+      "successCriteria": ["..."],
+      "requiredEvidence": ["..."],
+      "allowedToolPhases": ["..."]
+    }
+  ]
+}
+
+Step executor response zostaje podobny, ale complete_step powinien opcjonalnie zawierac:
+
+{
+  "requirementStatus": [
+    {
+      "id": "evidence-build",
+      "status": "passed",
+      "evidenceRefs": ["tool-..."],
+      "reason": "Build exited with code 0."
+    }
+  ]
+}
+
+Final audit musi oceniac requirement per requirement.
+
+
+Testy Akceptacyjne V3
+=====================
+
+1. Agent nie wykonuje narzedzia z narracji.
+2. complete_step bez persisted evidence jest odrzucony.
+3. SelfReported evidence nie wystarcza do runtime/build requirement.
+4. Forbidden mechanism w zmodyfikowanym pliku odrzuca artifact evidence.
+5. ScaffoldProject konczy sie po obiektywnym scaffold evidence.
+6. AddDependency nie wymaga ponownego web research, jesli research byl poprzednim krokiem.
+7. ApiGrounding wymaga public API inspection/docs/minimal compile evidence.
+8. Build step konczy sie po successful build evidence.
+9. RuntimeVerify dla continuous process uzywa managed process workflow.
+10. Nested project jest wykrywany i wymaga cleanupu przed buildem.
+11. LLM unavailable powoduje WaitingForLlm, nie replan.
+12. MCP unavailable powoduje WaitingForMcp, nie replan.
+13. Dependency API mismatch wymusza ApiGrounding.
+14. RollingHorizon final segment przechodzi przez FinalGoalAudit.
+15. FinalGoalAudit nie moze zaliczyc celu z open issues.
+16. EvidenceLedger miesci sie w skonfigurowanym budzecie.
+17. Recovery po restarcie nie powtarza nieidempotentnego write o nieznanym skutku.
+18. Trace JSONL zawiera LLM/tool/guardrail/recovery spans.
+
+
+Ryzyka
+======
+
+1. Zbyt szybka zmiana modeli danych.
+   Mitigacja: najpierw MetadataJson/fallback, potem migracje kolumn.
+
+2. Nadmierna liczba komponentow.
+   Mitigacja: wydzielac tylko granice, ktore maja testy i jasny kontrakt.
+
+3. StepKind zle wybrany przez planner.
+   Mitigacja: PlanStepKindClassifier jako runtime validator/fallback.
+
+4. Multi-agent zbyt wczesnie.
+   Mitigacja: najpierw role jako komponenty runtime, dopiero pozniej LLM handoffs.
+
+5. Ledger ukryje istotne evidence.
+   Mitigacja: pelna historia zostaje w SQLite; ledger musi miec references i omitted counts.
+
+
+Kierunek Rozwoju Modelu Agentow
+===============================
+
+Po refactoringu komponentowym mozna rozwijac agenta w strone wielu wyspecjalizowanych
+rol, ale kontrolowanych przez runtime:
+
+1. Planner Agent
+   Tworzy segment i typuje StepKind.
+
+2. Executor Agent
+   Wykonuje tylko aktualny krok, z ograniczonym zestawem narzedzi.
+
+3. Research Agent
+   Odpowiada za DependencyResearch i ApiGrounding.
+
+4. Verifier Agent
+   Ocenia build/runtime/artifacts.
+
+5. Auditor Agent
+   FinalGoalAudit per requirement.
+
+6. Recovery Strategist
+   Proponuje zmiane strategii na podstawie RecoveryCause i EvidenceLedger.
+
+Wazne:
+Te role nie musza od razu byc osobnymi procesami ani osobnymi modelami.
+Najpierw powinny byc osobnymi promptami/komponentami z jasnym kontraktem.
+OpenAI/Anthropic promuja handoffy i orchestrator-workers, ale takze ostrzegaja,
+ze zlozonosc nalezy dodawac dopiero, gdy evals pokazuja zysk.
+
+
+Podsumowanie
+============
+
+Aktualny flow jest koncepcyjnie poprawny:
+- durable task,
+- plan,
+- steps,
+- tool loop,
+- evidence,
+- recovery,
+- rolling planning,
+- final audit.
+
+Nie nalezy go wyrzucac.
+
+Najwiekszy refactoring V3 to:
+1. rozbic TaskExecutionCoordinator na jawne komponenty,
+2. wprowadzic StepKind zamiast heurystycznego rozpoznawania faz,
+3. dodac EvidenceLedger,
+4. dodac ArtifactRegistry,
+5. dodac RecoveryCauseClassifier i RecoveryManager,
+6. dodac StrategyFailureTracker,
+7. mierzyc agenta przez evals/tracing, nie tylko przez unit testy.
+
+Docelowy agent powinien byc trwalym, obserwowalnym runtime'em, ktory pozwala LLM-owi
+planowac i dzialac, ale nie pozwala mu samodzielnie uznawac halucynacji za rzeczywistosc.

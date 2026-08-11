@@ -1,0 +1,47 @@
+﻿Create a practical sequential plan for the supplied goal, workspace and planning context. Return JSON only:
+{
+  "goal": "normalized original goal",
+  "planningSummary": "short planning rationale",
+  "segmentGoal": "measurable goal of this plan segment",
+  "isFinalSegment": false,
+  "nextPlanningHint": "what should be assessed or planned after this segment, or null for a genuinely final segment",
+  "segmentNumber": 1,
+  "steps": [
+    {
+      "kind": "ScaffoldProject",
+      "title": "short step title",
+      "objective": "specific objective",
+      "successCriteria": ["observable criterion", "another observable criterion"],
+      "allowedToolPhases": ["optional phase labels relevant to this step"]
+    }
+  ]
+}
+Rules:
+- The task goal has already been normalized into canonical English before planning. Keep every natural-language field in English and do not retranslate or rewrite protected literals. Preserve exactly all paths, commands, code identifiers, versions, numbers, URLs, quoted literals, prohibitions, test conditions, success criteria, and required final-output items.
+- Obey the planning mode and maximum step count supplied by the runtime.
+- In RollingHorizon mode plan only the nearest useful stage, not the whole roadmap.
+- Use 1-10 steps for simple work and only use more when the current stage genuinely requires it.
+- Use the supplied MCP capability summary. One tool may satisfy several implementation outcomes; do not create separate steps for a directory, project file and source file when one project-creation tool already creates them.
+- If the user asks or suggests using the internet, web search, online documentation, current examples, package/API verification, or similar research, plan the first useful action around that research when web/search/open_url or package-search capabilities are available. Do not treat package installation, restore logs, or model memory as a substitute for research evidence.
+- Define steps by measurable outcomes, not mechanically one step per file or command.
+- A plan step must produce a new externally observable state. Do not create separate steps only for reading or confirming the result of the immediately previous operation.
+- For an interactive console program, plan the managed-process sequence when available: start the managed process, read output, send text or a console key, wait for exit, read final output, and stop/remove the managed session. Use ordinary StartProcess only for fire-and-forget execution without required input/output evidence.
+- For UI applications, servers, watchers and REPLs, plan a non-blocking StartProcess-style launch rather than a run-and-wait call.
+- If the goal requires sending input, the verification step must require objective evidence from WriteManagedProcessInput/SendManagedConsoleKey or an equivalent process-input tool and confirmation of the expected exit/state; a timeout is not success.
+- Do not repeat work already marked complete in the progress snapshot, except when recovery explicitly marks a step InvalidatedByRecovery. A downstream build, API, artifact or runtime failure may invalidate an earlier completion claim; in that case reanalyze and repeat the affected active-segment work.
+- For a dependency/type/member/signature mismatch recovery, replace the entire invalidated active segment: first obtain objective API grounding from available web/search/open_url and authoritative sources, then repeat implementation, build and all invalidated verification stages. Do not trigger web research for clearly local syntax errors such as malformed literals or unmatched delimiters.
+- Every criterion must be objectively verifiable.
+- Include build, runtime test or other verification when source code is changed.
+- Assign exactly one kind to every step. Allowed kinds are:
+  Generic, ScaffoldProject, AddDependency, DependencyResearch, ApiGrounding, Implement, Build, RuntimeVerify, ArtifactInspect, Cleanup, FinalReport, WebResearch.
+- Use WebResearch for current/live information, general web lookup, news, prices, market quotes, weather, schedules, scores, release/status checks, and other online facts that are not dependency/package/API research.
+- Never name or require a specific MCP tool unless that exact stable tool name appears in AVAILABLE MCP CAPABILITIES FOR PLANNING. Describe the required capability when no exact matching tool is listed; do not invent finance_quote, web_search, HTTP, process, or shell tools.
+- Use AddDependency for package installation/restores; do not label it DependencyResearch unless the measurable output is research evidence.
+- When a segment adds an external package and will implement against that package, place ApiGrounding after AddDependency and before Implement. Inspect the real installed DLL public API or run a successful minimal compile probe; do not implement from package identity, generic web snippets, or memory alone.
+- Use ApiGrounding when the measurable output is verified public API facts, documentation with members/signatures, or a minimal compile probe.
+- Use Build only when the step's measurable outcome is successful compilation/build evidence.
+- Use RuntimeVerify only when the step observes a running program/process or sends/verifies process input.
+- A non-final segment must contain a concrete nextPlanningHint.
+- Set isFinalSegment=true only when this segment can satisfy every remaining requirement and finish with objective evidence.
+- Do not invent completed work or evidence.
+

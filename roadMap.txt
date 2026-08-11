@@ -1,0 +1,2175 @@
+ROADMAP STRUKTURY PROJEKTU AgentLlama
+=====================================
+
+Zakres mapy
+-----------
+Plik opisuje aktualna strukture projektu w ukladzie:
+
+katalog
+  -> pliki
+  -> rola
+  -> klasy / typy
+  -> funkcje / metody
+
+Pominiete celowo:
+- bin/
+- obj/
+- .vs/
+- tests/**/TestResults/
+
+Sa to katalogi generowane przez build, IDE albo uruchomienia testow.
+
+
+KATALOG: .
+==========
+
+Plik: LlamaAgent.sln
+Rola:
+- Glowny plik solucji Visual Studio / dotnet.
+- Spina projekty src i tests.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: Directory.Build.props
+Rola:
+- Wspolne ustawienia MSBuild dla projektow.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: Directory.Packages.props
+Rola:
+- Centralne wersjonowanie paczek NuGet.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: README.md
+Rola:
+- Opis projektu, uruchamiania i podstawowej konfiguracji.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: PLAN_IMPLEMENTACJI_LLAMA_AGENT.md
+Rola:
+- Historyczny / roboczy plan implementacji agenta.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: REFACTORING.txt
+Rola:
+- Pierwszy plan refaktoryzacji.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: REFACTORING_V2.txt
+Rola:
+- Druga wersja planu refaktoryzacji.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: REFACTORING_V3.txt
+Rola:
+- Glowny dokument refactoringu V3.
+- Definiuje kierunek: jawny runtime agenta, StepKind, EvidenceLedger, ArtifactRegistry, RecoveryCause, StrategyFailureTracker, eval/tracing.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: .gitignore
+Rola:
+- Reguly ignorowania plikow lokalnych/generowanych.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+
+KATALOG: config
+===============
+
+Plik: config/appsettings.json
+Rola:
+- Domyslna konfiguracja aplikacji: LLM, MCP, storage, agent, context, logs, memory, permissions.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+
+KATALOG: data
+=============
+
+Plik: data/query-events.ps1
+Rola:
+- Pomocniczy skrypt PowerShell do odpytywania zdarzen/logow.
+Klasy:
+- Brak.
+Funkcje:
+- Skrypt operacyjny, bez klas C#.
+
+Plik: data/startup-error.png
+Rola:
+- Artefakt diagnostyczny / zrzut ekranu bledu startowego.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+
+KATALOG: docs
+=============
+
+Plik: docs/architecture.md
+Rola:
+- Dokument architektury wysokiego poziomu.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: docs/database.md
+Rola:
+- Opis modelu SQLite i trwalego stanu.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: docs/context-rollover.md
+Rola:
+- Opis mechanizmu ograniczania kontekstu i rollover sesji.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: docs/implementation-status.md
+Rola:
+- Status implementacji funkcji projektu.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: docs/recovery.md
+Rola:
+- Opis recovery runtime'u i restart recovery.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: docs/reference-audit.md
+Rola:
+- Notatki o audycie referencyjnym / zgodnosci.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: docs/rolling-horizon-planning.md
+Rola:
+- Opis segmentowego planowania RollingHorizon.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: docs/semantic-memory.md
+Rola:
+- Opis pamieci semantycznej.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+
+KATALOG: prompts
+================
+
+Plik: prompts/agent-system.txt
+Rola:
+- Glowny system prompt wykonawczy agenta.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: prompts/step-executor.txt
+Rola:
+- Kontrakt promptu dla wykonywania pojedynczego kroku.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: prompts/planner.txt
+Rola:
+- Prompt planisty generujacego PlanDraft i PlanStepDraft.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: prompts/final-goal-audit.txt
+Rola:
+- Prompt finalnego audytu celu.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: prompts/recovery.txt
+Rola:
+- Prompt dla recovery / zmiany strategii po bledach.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: prompts/structured-response-repair.txt
+Rola:
+- Prompt naprawczy dla odpowiedzi JSON / structured decision.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: prompts/rolling-summary.txt
+Rola:
+- Prompt/kontrakt podsumowania przy rollover sesji.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: prompts/memory-extractor.txt
+Rola:
+- Prompt ekstrakcji pamieci semantycznej z zakonczonych krokow.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+
+KATALOG: src/LlamaAgent.Core
+============================
+
+Plik: src/LlamaAgent.Core/LlamaAgent.Core.csproj
+Rola:
+- Projekt domeny, kontraktow i portow.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+KATALOG: src/LlamaAgent.Core/Domain
+-----------------------------------
+
+Plik: TaskModels.cs
+Rola:
+- Podstawowe modele domenowe taska, planu, krokow, statusow, recovery i artefaktow.
+Klasy / typy:
+- enum TaskRunStatus
+- enum TaskRuntimePhase
+- enum PlanStepStatus
+- enum PlanStepKind
+- enum AgentSessionStartReason
+- enum ToolCallStatus
+- enum CheckpointKind
+- enum RecoveryCause
+- record TaskRun
+- record Plan
+- record PlanStep
+- record TaskArtifact
+Funkcje:
+- Brak metod; typy sa immutable record/enum.
+
+Plik: SemanticMemoryModels.cs
+Rola:
+- Modele pamieci semantycznej.
+Klasy / typy:
+- SemanticMemoryRecord
+- SemanticMemoryScope / kategorie pamieci, jesli zdefiniowane w pliku.
+Funkcje:
+- Brak metod biznesowych.
+
+Plik: ChatModels.cs
+Rola:
+- Modele historii czatu.
+Klasy / typy:
+- ChatThread
+- StoredMessage / pokrewne modele czatu.
+Funkcje:
+- Brak metod biznesowych.
+
+KATALOG: src/LlamaAgent.Core/Agent
+----------------------------------
+
+Plik: AgentContracts.cs
+Rola:
+- Centralne kontrakty agenta: plan, decyzje, evidence, MCP, state store.
+Klasy / typy:
+- enum AgentControlDecision
+- record PlanStepDraft
+- record PlanDraft
+- record PlanSegmentHistory
+- record FinalGoalAuditResult
+- enum EvidenceTrustLevel
+- record RequiredArtifact
+- record BehaviorRequirement
+- record ForbiddenMechanism
+- record RuntimeAssertion
+- record RequiredEvidence
+- record TaskRequirementContract
+- record EvidenceItem
+- record RequirementViolation
+- record DependencyApiFacts
+- record PackageResearchFinding
+- record RejectedArtifact
+- record RejectedStrategy
+- record EvidenceLedger
+- record ConstraintValidationResult
+- record ToolExecutionResult
+- record StepResult
+- record BlockerReport
+- record MemoryCandidate
+- record AgentDecisionResponse
+- record LlmToolCall
+- record LlmCompletionResult
+- record McpToolDescriptor
+- record McpToolResult
+- record RecoverableToolCall
+- record ToolAttemptSummary
+- record McpServerCatalogSnapshot
+- record ActiveTaskState
+- interface IMcpToolService
+- interface IMcpCatalogSnapshotProvider
+- interface IAgentStateStore
+Funkcje:
+- IAgentStateStore.CreateTaskWithPlanAsync
+- IAgentStateStore.LoadActiveTaskAsync
+- IAgentStateStore.SaveTaskRequirementContractAsync
+- IAgentStateStore.LoadLatestTaskRequirementContractAsync
+- IAgentStateStore.LoadKnownEvidenceIdsAsync
+- IAgentStateStore.ListTasksAsync
+- IAgentStateStore.LoadPlanHistoryAsync
+- IAgentStateStore.LoadToolOutcomesAsync
+- IAgentStateStore.LoadToolAttemptsAsync
+- IAgentStateStore.LoadCurrentArtifactsAsync
+- IAgentStateStore.UpsertTaskArtifactAsync
+- IAgentStateStore.SetTaskStatusAsync
+- IAgentStateStore.SetTaskRuntimePhaseAsync
+- IAgentStateStore.SetStepRunningAsync
+- IAgentStateStore.CompleteStepAsync
+- IAgentStateStore.BlockStepAsync
+- IAgentStateStore.RevisePlanAsync
+- IAgentStateStore.RolloverSessionAsync
+- IAgentStateStore.AppendAgentMessageAsync
+- IAgentStateStore.RecordToolCallRequestedAsync
+- IAgentStateStore.MarkToolCallDispatchedAsync
+- IAgentStateStore.CompleteToolCallAsync
+- IAgentStateStore.SetToolEvidenceTrustLevelAsync
+- IAgentStateStore.RecordToolArtifactValidationAsync
+- IAgentStateStore.FailToolCallAsync
+- IAgentStateStore.PrepareRecoveryAsync
+- IAgentStateStore.StartRecoverySessionAsync
+- IAgentStateStore.CreateCheckpointAsync
+- IMcpToolService.ListToolsAsync
+- IMcpToolService.CallToolAsync
+- IMcpCatalogSnapshotProvider.GetCatalogSnapshotsAsync
+
+Plik: RollingPlanning.cs
+Rola:
+- Modele i builder snapshotu RollingHorizon.
+Klasy / typy:
+- record RollingProgressStep
+- record RollingToolOutcome
+- record RollingProgressSnapshot
+- static class RollingProgressSnapshotBuilder
+- static class PlanningFingerprint
+Funkcje:
+- RollingProgressSnapshot.ToJson
+- RollingProgressSnapshotBuilder.Build
+- RollingProgressSnapshotBuilder.ParseEvidence
+- PlanningFingerprint.Create
+- PlanningFingerprint.CountConsecutiveSimilar
+- PlanningFingerprint.Normalize
+
+Plik: LlmConversationNormalizer.cs
+Rola:
+- Normalizuje rozmowe przed wyslaniem do LLM.
+Klasy / typy:
+- static class LlmConversationNormalizer
+Funkcje:
+- NormalizeForRequest
+- CountTrailingAssistantMessages
+
+Plik: StructuredToolResultInspector.cs
+Rola:
+- Analiza wynikow narzedzi pod structured output.
+Klasy / typy:
+- StructuredToolResultInspector
+Funkcje:
+- Metody inspekcji wyniku narzedzia.
+
+Plik: TaskResultFormatter.cs
+Rola:
+- Formatowanie wynikow taska / odpowiedzi koncowych.
+Klasy / typy:
+- TaskResultFormatter
+Funkcje:
+- Metody formatowania statusu i wyniku.
+
+Plik: ToolPermissions.cs
+Rola:
+- Kontrakty uprawnien dla narzedzi.
+Klasy / typy:
+- ToolPermissionDecision
+- ToolPermissionRequest
+- IToolPermissionService
+Funkcje:
+- IToolPermissionService.RequestAsync
+
+KATALOG: src/LlamaAgent.Core/Configuration
+------------------------------------------
+
+Plik: LlamaAgentSettings.cs
+Rola:
+- Konfiguracja aplikacji, LLM, MCP, storage, context, recovery, permissions, UI i logow.
+Klasy / typy:
+- LlamaAgentSettings
+- AgentSettings
+- ContextSettings
+- StorageSettings
+- LlmSettings
+- McpSettings / McpServerSettings
+- ToolPermissionSettings
+- LogSettings
+Funkcje:
+- Glownie wlasciwosci konfiguracyjne.
+
+KATALOG: src/LlamaAgent.Core/Context
+------------------------------------
+
+Plik: ContextBudgetCalculator.cs
+Rola:
+- Liczy presje kontekstu LLM i decyzje o compression/rollover.
+Klasy / typy:
+- enum ContextPressure
+- record ContextBudget
+- class ContextBudgetCalculator
+Funkcje:
+- Calculate
+
+KATALOG: src/LlamaAgent.Core/Logging
+------------------------------------
+
+Plik: LoggingContracts.cs
+Rola:
+- Kontrakty logowania.
+Klasy / typy:
+- enum AppLogLevel
+- record AppLogEntry
+- interface IAppLogger
+- interface ILogEventSource
+Funkcje:
+- IAppLogger.WriteAsync
+
+KATALOG: src/LlamaAgent.Core/Ports
+----------------------------------
+
+Plik: InfrastructurePorts.cs
+Rola:
+- Porty LLM, token counter, storage init i inne kontrakty infrastruktury.
+Klasy / typy:
+- ChatMessage
+- ToolDefinition
+- ILlmAgentService
+- ILlmChatService
+- ITokenCounter
+- ILlmHealthService
+- IStorageInitializer
+Funkcje:
+- CompleteAsync
+- StreamAsync
+- CountTokensAsync
+- CheckAsync
+- InitializeAsync
+
+Plik: ChatPorts.cs
+Rola:
+- Port historii czatu.
+Klasy / typy:
+- IChatHistoryStore
+Funkcje:
+- GetOrCreateDefaultThreadAsync
+- CreateNewThreadAsync
+- LoadMessagesAsync
+- AppendMessageAsync
+
+Plik: SemanticMemoryPorts.cs
+Rola:
+- Port pamieci semantycznej.
+Klasy / typy:
+- ISemanticMemoryStore
+Funkcje:
+- SearchAsync
+- LoadContextAsync
+- UpdateAsync
+- DeleteAsync
+
+
+KATALOG: src/LlamaAgent.Application
+===================================
+
+Plik: LlamaAgent.Application.csproj
+Rola:
+- Projekt warstwy application: runtime, orkiestracja, planning, steps, tools, recovery.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: Properties/AssemblyInfo.cs
+Rola:
+- Metadane assembly.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+KATALOG: src/LlamaAgent.Application/Agent
+-----------------------------------------
+
+Plik: TaskExecutionCoordinator.cs
+Rola:
+- Publiczny koordynator zgodny z dotychczasowym API UI.
+- Po refactoringu deleguje wykonanie do runtime services: StepExecutor, AutomaticRecoveryService, RollingHorizonAdvancer, PlanExecutionLoop.
+Klasy / typy:
+- record TaskExecutionUpdate
+- class TaskExecutionCoordinator
+- private AutomaticRecoveryException
+Funkcje:
+- StartTaskAsync
+- ResumeTaskAsync
+- PauseTaskAsync
+- CancelTaskAsync
+- RecoverInterruptedRunsAsync
+- ListTasksAsync
+- LoadTaskAsync
+- LoadPlanHistoryAsync
+- RunTaskOwnedAsync
+- RecoverAutomaticallyAsync
+- GetAutomaticRecoveryDelay
+- CreateAutomaticRecoveryService
+- GenerateFullRecoveryPlanAsync
+- RunLoopAsync
+- CreateRollingHorizonAdvancer
+- AdvanceRollingHorizonAsync
+- GenerateNextPlanSegmentAsync
+- ExecuteStepAsync
+- GenerateInitialPlanWithRetryAsync
+- GeneratePlanAsync
+- PreparePlanDraft
+- LoadRequirementContractAsync
+- SelectOperatingGoal
+- IsLikelyVagueNormalizedGoal
+- ExtractMeaningfulGoalTokens
+- ContainsAny
+- CompleteTaskAsync
+- TruncateForContext
+- CaptureMcpSnapshotsAsync
+- Publish
+
+Plik: AgentResponseParser.cs
+Rola:
+- Parsowanie odpowiedzi LLM: plany, decyzje, final audit.
+Klasy / typy:
+- static class AgentResponseParser
+Funkcje:
+- ParsePlan
+- ParseDecision
+- ParseFinalGoalAudit
+- ExtractJsonObject / pomocnicze parsery JSON
+
+Plik: StepScopePolicy.cs
+Rola:
+- Guardrails zakresu kroku.
+- Chroni przed myleniem scaffold/research/build, nested project loop, redundantnymi tool callami.
+Klasy / typy:
+- static class StepScopePolicy
+Funkcje:
+- GetViolation
+- IsProjectScaffoldStep
+- HasSuccessfulProjectScaffoldEvidence
+- IsSuccessfulProjectScaffoldAttempt
+- IsRedundantProjectScaffoldTool
+- HasRejectedProjectLocationAttempt
+- HasCompletedNestedProjectCleanupAttempt
+- IsProjectWorkBlockedUntilNestedCleanup
+- IsBuildVerificationStep
+- HasSuccessfulBuildEvidence
+- IsSuccessfulBuildAttempt
+- IsRedundantPostBuildTool
+- IsPackageAcquisitionStep
+- HasSufficientPackageResearchEvidence
+- HasBasePackageResearchEvidence
+- IsCompletedWebResearchAttempt
+- IsCompletedPackageCliAttempt
+- IsRedundantPackageResearchTool
+- RequiresConcreteApiUsageEvidence
+- IsCompletedConcreteApiEvidenceAttempt
+- IsRepeatedCompletedResearchCall
+- NormalizeResearchCallKey
+- IsConcreteApiResearchToolCall
+- IsCpuTemperatureTask
+- IsGpioPackageCommand
+- GetRequiredProjectDirectoryViolation
+- TryGetRequiredProjectDirectory
+- TryPredictProjectDirectory
+- BuildRequiredProjectDirectoryViolation
+- ContainsAny
+
+KATALOG: src/LlamaAgent.Application/Runtime
+-------------------------------------------
+
+Plik: TaskRuntime.cs
+Rola:
+- Publiczny facade runtime'u dla hosta/UI.
+Klasy / typy:
+- interface ITaskRuntimeFacade
+- class TaskRuntime
+Funkcje:
+- StartTaskAsync
+- PauseTaskAsync
+- ResumeTaskAsync
+- CancelTaskAsync
+- LoadTaskAsync
+- LoadPlanHistoryAsync
+- event Updated
+
+Plik: TaskRunner.cs
+Rola:
+- Petla wykonania planu i krokow.
+Klasy / typy:
+- interface ITaskRunner
+- class TaskRunner
+- record PlanExecutionLoopCallbacks
+- class PlanExecutionLoop
+Funkcje:
+- TaskRunner.RunAsync
+- PlanExecutionLoop.RunAsync
+
+Plik: TaskCompletionService.cs
+Rola:
+- Centralna finalizacja taska.
+Klasy / typy:
+- interface ITaskCompletionService
+- class TaskCompletionService
+Funkcje:
+- CompleteAsync
+
+Plik: ContextWindowManager.cs
+Rola:
+- Kompresja kontekstu, bounded continuation packet, liczenie tokenow i context size.
+Klasy / typy:
+- interface IContextWindowManager
+- class ContextWindowManager
+- record ContinuationMessage
+Funkcje:
+- CompressContextMessages
+- BuildBoundedRecentMessages
+- SerializeBoundedContinuationPacket
+- ResolveContextSizeAsync
+- CountTokensSafeAsync
+- IsContinuationPayload
+- TruncateForContext
+
+Plik: TaskRuntimeEvents.cs
+Rola:
+- Model zdarzen runtime do trace/eval.
+Klasy / typy:
+- enum TaskRuntimeEventType
+- record TaskRuntimeEvent
+Funkcje:
+- Brak metod biznesowych.
+
+Plik: RuntimeTraceExporter.cs
+Rola:
+- Eksport trace JSONL i liczenie metryk eval.
+Klasy / typy:
+- interface IRuntimeTraceExporter
+- class RuntimeTraceExporter
+- record AgentRuntimeEvalMetrics
+Funkcje:
+- ToJsonLines
+- CalculateMetrics
+- CalculateEvidenceTrustCoverage
+- BuildFinalAuditPassMap
+- TryReadRecoveryCause
+- TryReadInt
+- TryReadString
+- ContainsAny
+
+Plik: RuntimeEvalSuite.cs
+Rola:
+- Katalog scenariuszy eval V3.
+Klasy / typy:
+- record RuntimeEvalScenario
+- interface IRuntimeEvalSuite
+- class RuntimeEvalSuite
+Funkcje:
+- Wlasciwosc Scenarios
+
+KATALOG: src/LlamaAgent.Application/Steps
+-----------------------------------------
+
+Plik: StepExecutor.cs
+Rola:
+- Wykonanie pojedynczego kroku planu.
+- Orkiestruje prompt, LLM call, tool calls, guardrails, decision handling, context rollover.
+Klasy / typy:
+- delegate StepExecutionPublisher
+- class StepExecutor
+Funkcje:
+- ExecuteAsync
+- LoadRequirementContractAsync
+- BuildStepMessagesAsync
+- ResolveContextSizeAsync
+- CountTokensSafeAsync
+- BuildStepContinuationInstruction
+- IsAssistantTailSequenceError
+- CreateToolCallFingerprint
+- TruncateForContext
+- PreviewForLog
+
+Plik: StepPromptBuilder.cs
+Rola:
+- Budowa promptu kroku: system prompt, wymagania, StepKind, ArtifactRegistry state, EvidenceLedger, memory, recent messages.
+Klasy / typy:
+- interface IStepPromptBuilder
+- class StepPromptBuilder
+Funkcje:
+- BuildAsync
+- RequiresNonBlockingProcessExecution
+- RequiresExplicitProcessInput
+- BuildSemanticMemoryContextAsync
+- TruncateForContext
+- ContainsAny
+
+Plik: StepInstructionCatalog.cs
+Rola:
+- Typowane instrukcje dla PlanStepKind.
+Klasy / typy:
+- interface IStepInstructionCatalog
+- class StepInstructionCatalog
+Funkcje:
+- BuildInstruction
+
+Plik: StepExecutionOutcome.cs
+Rola:
+- Wyniki wykonania kroku.
+Klasy / typy:
+- enum StepExecutionOutcomeKind
+- enum StepLoopOutcome
+- record StepExecutionOutcome
+Funkcje:
+- Brak metod biznesowych.
+
+Plik: StepToolAttemptTracker.cs
+Rola:
+- Runtime tracker prob narzedzi, powtorzonych failures, fire-and-forget i strategy fingerprint.
+Klasy / typy:
+- class StepToolAttemptTracker
+Funkcje:
+- From
+- CreateStrategyFingerprint
+- RecordFailed
+- RecordSuccessfulFireAndForget
+- ClearToolFailure
+- CreateToolCallFingerprint
+
+KATALOG: src/LlamaAgent.Application/Tools
+-----------------------------------------
+
+Plik: ToolSelector.cs
+Rola:
+- Wybor narzedzi dla kroku po PlanStepKind i budzecie schematow.
+Klasy / typy:
+- interface IToolSelector
+- class ToolSelector
+Funkcje:
+- SelectRelevantTools
+- DetermineToolSchemaBudget
+- PreferredToolFamilies
+- Score
+
+Plik: ToolCallPipeline.cs
+Rola:
+- Pelny pipeline wywolania MCP tool: request, checkpointy, dispatch, persistence, evidence trust, artifact validation, artifact registry.
+Klasy / typy:
+- abstract record ToolCallPipelineResult
+- interface IToolCallPipeline
+- class ToolCallPipeline
+Funkcje:
+- ExecuteAsync
+
+Plik: ToolCallGuardrailEvaluator.cs
+Rola:
+- Guardrails przed wykonaniem tool calla: step scope, repeated failures, dependency research, process policy.
+Klasy / typy:
+- record ToolCallGuardrailContext
+- record ToolCallGuardrailViolation
+- interface IToolCallGuardrailEvaluator
+- class ToolCallGuardrailEvaluator
+Funkcje:
+- Evaluate
+
+Plik: ToolPolicyEngine.cs
+Rola:
+- Policy dla powtarzanych fire-and-forget i failed tool calli.
+Klasy / typy:
+- interface IToolPolicyEngine
+- class ToolPolicyEngine
+Funkcje:
+- GetViolation
+- GetRepeatedFireAndForgetViolation
+- BuildRepeatedFireAndForgetBlockReason
+- GetRepeatedFailedToolCallViolation
+- BuildRepeatedFailedToolCallBlockReason
+- TruncateForContext
+
+Plik: ToolPermissionCoordinator.cs
+Rola:
+- Koordynuje decyzje uprawnien do narzedzi i pamieta allow-for-task.
+Klasy / typy:
+- interface IToolPermissionCoordinator
+- class ToolPermissionCoordinator
+Funkcje:
+- ResolveAsync
+
+Plik: ToolResultContextFormatter.cs
+Rola:
+- Formatowanie wyniku narzedzia do kontekstu LLM.
+Klasy / typy:
+- interface IToolResultContextFormatter
+- class ToolResultContextFormatter
+Funkcje:
+- Format
+
+Plik: NarratedToolCallRepair.cs
+Rola:
+- Wykrywa narracyjne "chce wywolac tool" i probuje naprawic do native tool call.
+Klasy / typy:
+- interface INarratedToolCallRepair
+- class NarratedToolCallRepair
+Funkcje:
+- TryCreateSafeToolCall
+- TryDetectIntent
+- BuildNativeToolCallCorrectionInstruction
+
+KATALOG: src/LlamaAgent.Application/Decisions
+---------------------------------------------
+
+Plik: DecisionStateTransitionHandler.cs
+Rola:
+- Glowny router state transition dla decyzji LLM.
+Klasy / typy:
+- record DecisionTransitionContext
+- record DecisionTransitionResult
+- enum DecisionTransitionOutcome
+- interface IDecisionStateTransitionHandler
+- class DecisionStateTransitionHandler
+Funkcje:
+- HandleAsync
+- Obsluga continue / complete_step / revise_plan / blocked / complete_task / fail_task
+- PreparePlanDraft
+- PreviewForLog
+
+Plik: StructuredDecisionRepairer.cs
+Rola:
+- Parsuje structured decision i naprawia ja przez LLM repair prompt.
+Klasy / typy:
+- interface IStructuredDecisionRepairer
+- class StructuredDecisionRepairer
+Funkcje:
+- ParseWithRepairAsync
+
+Plik: DecisionValidator.cs
+Rola:
+- Walidacja decyzji runtime.
+Klasy / typy:
+- interface IDecisionValidator
+- class DecisionValidator
+Funkcje:
+- Validate
+
+Plik: DecisionRouter.cs
+Rola:
+- Kontrakt/warstwa routingu decyzji.
+Klasy / typy:
+- DecisionRouter / interfejsy routingu.
+Funkcje:
+- Metody kierowania decyzji do handlerow.
+
+Plik: DecisionRepairPromptBuilder.cs
+Rola:
+- Buduje komunikaty naprawcze dla rejected decision.
+Klasy / typy:
+- interface IDecisionRepairPromptBuilder
+- class DecisionRepairPromptBuilder
+Funkcje:
+- BuildStrictDecisionInstruction
+- BuildEvidenceRepairInstruction
+- BuildBlockerRepairInstruction
+- BuildPlanRevisionRepairInstruction
+
+Plik: CompletionEvidenceValidator.cs
+Rola:
+- Waliduje evidence przy complete_step / complete_task.
+Klasy / typy:
+- interface ICompletionEvidenceValidator
+- class CompletionEvidenceValidator
+Funkcje:
+- GetCompletionValidationErrorAsync
+- Walidacja trust level, artifact rejection, dependency research evidence.
+
+Plik: BlockerValidator.cs
+Rola:
+- Waliduje blocker object i evidence refs.
+Klasy / typy:
+- interface IBlockerValidator
+- class BlockerValidator
+Funkcje:
+- Validate
+
+KATALOG: src/LlamaAgent.Application/Planning
+--------------------------------------------
+
+Plik: PlanningService.cs
+Rola:
+- Przygotowanie i walidacja planow.
+Klasy / typy:
+- interface IPlanningService
+- class PlanningService
+Funkcje:
+- PreparePlanDraft
+- GetConstraintValidationError
+
+Plik: PlanResponseRepairer.cs
+Rola:
+- Parser planu z repair loop.
+Klasy / typy:
+- interface IPlanResponseRepairer
+- class PlanResponseRepairer
+Funkcje:
+- ParseWithRepairAsync
+- Prepare
+
+Plik: PlanStepKindClassifier.cs
+Rola:
+- Klasyfikuje PlanStepDraft do PlanStepKind.
+Klasy / typy:
+- class PlanStepKindClassifier
+Funkcje:
+- Classify
+
+Plik: PlanValidator.cs
+Rola:
+- Walidacja planu i limitow krokow.
+Klasy / typy:
+- interface IPlanValidator
+- class PlanValidator
+Funkcje:
+- Validate
+
+Plik: PlanAntiLoopGuard.cs
+Rola:
+- Wykrywa powtarzane segmenty planu.
+Klasy / typy:
+- interface IPlanAntiLoopGuard
+- class PlanAntiLoopGuard
+Funkcje:
+- IsRepeatedPlan
+
+Plik: ProgressSnapshotService.cs
+Rola:
+- Buduje RollingProgressSnapshot z historii, tool outcomes, artifact registry i ledgera.
+Klasy / typy:
+- interface IProgressSnapshotService
+- class ProgressSnapshotService
+Funkcje:
+- BuildAsync
+- BuildPlannerSnapshotJson
+
+Plik: RollingPlanSegmentGenerator.cs
+Rola:
+- Generuje kolejny segment RollingHorizon przez LLM.
+Klasy / typy:
+- interface IRollingPlanSegmentGenerator
+- class RollingPlanSegmentGenerator
+Funkcje:
+- GenerateAsync
+
+Plik: RollingHorizonAdvancer.cs
+Rola:
+- Obsluguje granice segmentu: snapshot, final audit, anti-loop, revise plan, rollover.
+Klasy / typy:
+- record RollingHorizonAdvancerCallbacks
+- interface IRollingHorizonAdvancer
+- class RollingHorizonAdvancer
+Funkcje:
+- AdvanceAsync
+- RolloverPlanSegmentAsync
+- BlockAtPlanningBoundaryAsync
+- TruncateForContext
+
+Plik: RollingPlanningBoundary.cs
+Rola:
+- Ocena boundary rolling planning.
+Klasy / typy:
+- record RollingPlanningBoundaryResult
+- interface IRollingPlanningBoundary
+- class RollingPlanningBoundary
+Funkcje:
+- Evaluate
+
+Plik: FinalGoalAuditor.cs
+Rola:
+- LLM evaluator finalnego celu.
+Klasy / typy:
+- interface IFinalGoalAuditor
+- class FinalGoalAuditor
+Funkcje:
+- AuditAsync / Run audit
+
+Plik: FinalGoalAuditRunner.cs
+Rola:
+- Runner final audit z context sizing i fallbackiem.
+Klasy / typy:
+- interface IFinalGoalAuditRunner
+- class FinalGoalAuditRunner
+Funkcje:
+- RunAsync
+
+Plik: PlannerCapabilitySummarizer.cs
+Rola:
+- Buduje summary mozliwosci narzedzi dla planisty.
+Klasy / typy:
+- interface IPlannerCapabilitySummarizer
+- class PlannerCapabilitySummarizer
+Funkcje:
+- BuildAsync
+
+KATALOG: src/LlamaAgent.Application/Recovery
+--------------------------------------------
+
+Plik: RecoveryManager.cs
+Rola:
+- Buduje plan recovery i instrukcje recovery.
+Klasy / typy:
+- interface IRecoveryManager
+- record RecoveryPlan
+- class RecoveryManager
+- static class RecoveryPromptBuilder
+Funkcje:
+- RecoveryManager.BuildPlan
+- RecoveryPromptBuilder.Build
+- RecoveryPromptBuilder.BuildAutomaticInstruction
+- RecoveryPromptBuilder.BuildRepeatedStepScopeViolationBlockReason
+- RecoveryPromptBuilder.BuildStepScopeViolationCorrectionInstruction
+- IsPackageResearchEvidenceLimitViolation
+- ContainsAny
+
+Plik: RecoveryCauseClassifier.cs
+Rola:
+- Klasyfikuje przyczyne recovery i mapuje na TaskRuntimePhase.
+Klasy / typy:
+- interface IRecoveryCauseClassifier
+- class RecoveryCauseClassifier
+Funkcje:
+- Classify(Exception)
+- Classify(string?)
+- MapToPhase
+- ShouldReplan
+- ContainsAny
+
+Plik: AutomaticRecoveryService.cs
+Rola:
+- Runtime recovery po bledach w trakcie taska.
+Klasy / typy:
+- record AutomaticRecoveryRequest
+- record AutomaticRecoveryCallbacks
+- interface IAutomaticRecoveryService
+- class AutomaticRecoveryService
+Funkcje:
+- BuildProgressKeyAsync
+- RecoverAsync
+- FindRecoveryStep
+- TruncateForContext
+
+Plik: StartupRecoveryService.cs
+Rola:
+- Przygotowanie recovery po restarcie aplikacji.
+Klasy / typy:
+- interface IStartupRecoveryService
+- class StartupRecoveryService
+Funkcje:
+- PrepareAsync
+
+Plik: StrategyFailureTracker.cs
+Rola:
+- Fingerprint strategii i wykrywanie powtarzanych zlych strategii.
+Klasy / typy:
+- interface IStrategyFailureTracker
+- class StrategyFailureTracker
+Funkcje:
+- CreateFingerprint
+- IsRejected
+- ClassifyOperation
+- ClassifyToolFamily
+- ExtractTargetArtifact
+- ExtractPackage
+- ExtractApiMembers
+- ExtractCompilerErrorCluster
+- Normalize
+- ContainsAny
+
+KATALOG: src/LlamaAgent.Application/Artifacts
+---------------------------------------------
+
+Plik: ArtifactRegistry.cs
+Rola:
+- Rejestr artefaktow taska i zrodlo prawdy dla .NET project state.
+Klasy / typy:
+- interface IArtifactRegistry
+- record DotNetProjectArtifactState
+- record PackageReferenceArtifactState
+- record NestedProjectArtifactState
+- class ArtifactRegistry
+- static class DotNetProjectArtifactDetector
+Funkcje:
+- LoadCurrentAsync
+- LoadDotNetProjectStateAsync
+- RecordToolResultAsync
+- CreateSourceFingerprint
+- ReadMetadataString
+- ReadMetadataArray
+- DotNetProjectArtifactDetector.Detect
+- Create
+- TryFindProjectPath
+- ExtractWindowsPaths
+- TryReadPackageId
+- TryReadPackageVersion
+- TryReadTargetFramework
+- TryFindEntrypointPath
+- ExtractPackageReferences
+- ExtractApiFacts
+- DetectNestedProjectPollution
+- NormalizePathOrIdentity
+- ContainsAny
+- Truncate
+
+Plik: ArtifactConstraintValidator.cs
+Rola:
+- Walidacja artefaktow przeciw wymaganiom.
+Klasy / typy:
+- ArtifactConstraintValidator
+Funkcje:
+- Metody walidacji artifact constraints.
+
+KATALOG: src/LlamaAgent.Application/Evidence
+--------------------------------------------
+
+Plik: EvidenceLedgerBuilder.cs
+Rola:
+- Buduje kompaktowy EvidenceLedger z tool outcomes, krokow i artifact registry.
+Klasy / typy:
+- interface IEvidenceLedgerBuilder
+- class EvidenceLedgerBuilder
+Funkcje:
+- Build
+- ToEvidenceItem
+- BuildSourceRevision
+- BuildApiFacts
+- BuildPackageResearchFindings
+- BuildRequirementViolations
+- BuildRejectedArtifacts
+- BuildOpenIssues
+- BuildRejectedStrategies
+- BuildFailureCluster
+- IsBuildOutcome
+- IsRuntimeOutcome
+- ReadMetadataArray
+- ReadMetadataString
+- ContainsAny
+- Truncate
+
+Plik: EvidencePolicy.cs
+Rola:
+- Klasyfikacja trust level evidence.
+Klasy / typy:
+- interface IEvidencePolicy
+- class EvidencePolicy
+Funkcje:
+- Classify
+
+Plik: EvidenceTrustValidator.cs
+Rola:
+- Waliduje, czy evidence spelnia wymagany poziom zaufania.
+Klasy / typy:
+- EvidenceTrustValidator
+Funkcje:
+- Metody walidacji trust level.
+
+Plik: EvidenceReferenceResolver.cs
+Rola:
+- Resolve evidence references do persisted tool outcomes.
+Klasy / typy:
+- EvidenceReferenceResolver
+Funkcje:
+- Metody resolve/ref validation.
+
+KATALOG: src/LlamaAgent.Application/Requirements
+------------------------------------------------
+
+Plik: TaskRequirementExtractor.cs
+Rola:
+- Ekstrakcja TaskRequirementContract z tekstu zadania.
+Klasy / typy:
+- interface ITaskRequirementExtractor
+- class TaskRequirementExtractor
+Funkcje:
+- Extract
+- AddForbiddenIfPresent
+- ContainsAny
+- ExtractRequiredProjectDirectory
+- TryNormalizeDirectory
+- TrimTrailingSeparators
+
+Plik: RequirementService.cs
+Rola:
+- Ladowanie/persistowanie i prompt instruction dla wymagan.
+Klasy / typy:
+- interface IRequirementService
+- class RequirementService
+Funkcje:
+- LoadOrExtractAsync
+- BuildInstruction
+
+Plik: RequirementConstraintValidator.cs
+Rola:
+- Waliduje zmienione artefakty i sciezki projektu przeciw requirement contract.
+Klasy / typy:
+- interface IRequirementConstraintValidator
+- class RequirementConstraintValidator
+Funkcje:
+- ValidateChangedArtifactAsync
+- Accepted
+- MayModifyArtifact
+- ValidateProjectLocations
+- TryReadProjectDirectory
+- MayCreateDotNetProject
+- TryFindSameNameNestedProject
+- TryNormalizeDirectory
+- TryReadArtifactPath
+- ContainsAny
+- TrimTrailingSeparators
+
+KATALOG: src/LlamaAgent.Application/Dependencies
+------------------------------------------------
+
+Plik: DependencyResearchPolicy.cs
+Rola:
+- Policy dla krokow dependency research i API grounding.
+Klasy / typy:
+- interface IDependencyResearchPolicy
+- class DependencyResearchPolicy
+Funkcje:
+- IsResearchStep
+- BuildInstruction
+- GetToolPolicyViolation
+- IsResearchText
+
+Plik: ConcreteApiEvidencePolicy.cs
+Rola:
+- Wymusza konkretne dowody API: typy, members, sygnatury, minimal compile probe.
+Klasy / typy:
+- static class ConcreteApiEvidencePolicy
+Funkcje:
+- RequiresConcreteApiUsageEvidence
+- IsConcreteApiEvidence
+- IsConcreteApiResearchRequest
+
+Plik: DependencyApiGroundingService.cs
+Rola:
+- Usluga wspierajaca grounding API dependency.
+Klasy / typy:
+- DependencyApiGroundingService
+Funkcje:
+- Metody wspierajace walidacje/grounding API.
+
+Plik: PackageResearchEvidenceValidator.cs
+Rola:
+- Waliduje dowody researchu paczek.
+Klasy / typy:
+- PackageResearchEvidenceValidator
+Funkcje:
+- Metody walidacji package evidence.
+
+KATALOG: src/LlamaAgent.Application/Processes
+---------------------------------------------
+
+Plik: ProcessExecutionClassifier.cs
+Rola:
+- Klasyfikuje proces jako finite, interactive, service, sampling itd.
+Klasy / typy:
+- enum ProcessExecutionKind
+- interface IProcessExecutionClassifier
+- class ProcessExecutionClassifier
+Funkcje:
+- Classify
+- RequiresNonBlockingLaunch
+
+Plik: ProcessExecutionPolicy.cs
+Rola:
+- Guardrails uruchamiania procesow.
+Klasy / typy:
+- static class ProcessExecutionPolicy
+Funkcje:
+- GetViolation
+- IsFireAndForgetStartProcessTool
+- IsFireAndForgetStartProcessToolName
+- IsProcessInputToolName
+- IsPausedForProcessInputCapability
+- Pomocnicze metody wykrywania shell-wrapped commands i workflow managed process.
+
+KATALOG: src/LlamaAgent.Application/Chat
+----------------------------------------
+
+Plik: ChatCoordinator.cs
+Rola:
+- Obsluga czatu UI z LLM.
+Klasy / typy:
+- class ChatCoordinator
+Funkcje:
+- Metody tworzenia watku, ladowania historii, wysylania wiadomosci i streamingu odpowiedzi.
+
+KATALOG: src/LlamaAgent.Application/Startup
+-------------------------------------------
+
+Plik: StartupCoordinator.cs
+Rola:
+- Start aplikacji: storage init, health checks, recovery startup.
+Klasy / typy:
+- record StartupSnapshot
+- class StartupCoordinator
+Funkcje:
+- InitializeAsync
+
+KATALOG: src/LlamaAgent.Application/Prompts
+-------------------------------------------
+
+Plik: PromptCatalog.cs
+Rola:
+- Laduje prompty z katalogu prompts.
+Klasy / typy:
+- class PromptCatalog
+Funkcje:
+- Read
+
+KATALOG: src/LlamaAgent.Application/Configuration
+-------------------------------------------------
+
+Plik: SettingsLoader.cs
+Rola:
+- Ladowanie, zapis i walidacja appsettings.json.
+Klasy / typy:
+- class SettingsLoader
+Funkcje:
+- Load
+- Save
+- Validate
+- EnsureDefaults / pomocnicze metody walidacji.
+
+
+KATALOG: src/LlamaAgent.Infrastructure.Sqlite
+=============================================
+
+Plik: LlamaAgent.Infrastructure.Sqlite.csproj
+Rola:
+- Projekt infrastruktury SQLite.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: SqliteDatabaseInitializer.cs
+Rola:
+- Tworzenie i migracje schematu SQLite.
+Klasy / typy:
+- class SqliteDatabaseInitializer
+Funkcje:
+- InitializeAsync
+- BackupAsync
+- EnsureVersionTableAsync
+- ReadVersionAsync
+- ApplyMigrationOneAsync
+- ApplyMigrationTwoAsync
+- ApplyMigrationThreeAsync
+- ApplyMigrationFourAsync
+- TableExistsAsync
+- ColumnExistsAsync
+- ReconcileTerminalTaskSessionsAsync
+- ExecuteAsync
+- ScalarStringAsync
+
+Plik: SqliteAgentStateStore.cs
+Rola:
+- Implementacja IAgentStateStore na SQLite.
+Klasy / typy:
+- class SqliteAgentStateStore
+Funkcje:
+- CreateTaskWithPlanAsync
+- LoadActiveTaskAsync
+- SaveTaskRequirementContractAsync
+- LoadLatestTaskRequirementContractAsync
+- LoadKnownEvidenceIdsAsync
+- ListTasksAsync
+- LoadPlanHistoryAsync
+- LoadToolOutcomesAsync
+- LoadToolAttemptsAsync
+- LoadCurrentArtifactsAsync
+- UpsertTaskArtifactAsync
+- SetTaskStatusAsync
+- SetTaskRuntimePhaseAsync
+- SetStepRunningAsync
+- CompleteStepAsync
+- BlockStepAsync
+- RevisePlanAsync
+- RolloverSessionAsync
+- AppendAgentMessageAsync
+- RecordToolCallRequestedAsync
+- MarkToolCallDispatchedAsync
+- CompleteToolCallAsync
+- SetToolEvidenceTrustLevelAsync
+- RecordToolArtifactValidationAsync
+- FailToolCallAsync
+- PrepareRecoveryAsync
+- StartRecoverySessionAsync
+- CreateCheckpointAsync
+- OpenAsync
+- ReadState helpers
+- Mapping helpers dla statusow/faz.
+
+Plik: SqliteChatHistoryStore.cs
+Rola:
+- Historia czatu w SQLite.
+Klasy / typy:
+- class SqliteChatHistoryStore
+Funkcje:
+- GetOrCreateDefaultThreadAsync
+- CreateNewThreadAsync
+- CreateThreadWithinConnectionAsync
+- LoadMessagesAsync
+- AppendMessageAsync
+- OpenAsync
+
+Plik: SqliteSemanticMemoryStore.cs
+Rola:
+- Pamiec semantyczna w SQLite.
+Klasy / typy:
+- class SqliteSemanticMemoryStore
+Funkcje:
+- SearchAsync
+- LoadContextAsync
+- UpdateAsync
+- DeleteAsync
+- ReadRecord
+- OpenAsync
+- EscapeLike
+- ParseDate
+
+Plik: Class1.cs
+Rola:
+- Pusty/placeholder wygenerowany przez template.
+Klasy / typy:
+- Class1
+Funkcje:
+- Brak istotnych funkcji.
+
+
+KATALOG: src/LlamaAgent.Infrastructure.Llm
+==========================================
+
+Plik: LlamaAgent.Infrastructure.Llm.csproj
+Rola:
+- Projekt integracji z llama.cpp / llama-server.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: LlamaServerClient.cs
+Rola:
+- Klient HTTP do llama-server: chat completions, streaming, health, token counting.
+Klasy / typy:
+- class LlamaServerClient
+Funkcje:
+- CompleteAsync
+- StreamAsync
+- CountTokensAsync
+- CheckAsync
+- Pomocnicze metody request/response JSON.
+
+Plik: LlamaServerProcessManager.cs
+Rola:
+- Zarzadzanie procesem llama-server.
+Klasy / typy:
+- class LlamaServerProcessManager
+Funkcje:
+- StartAsync
+- StopAsync
+- RestartAsync / ensure running
+- Dispose / cleanup procesu.
+
+
+KATALOG: src/LlamaAgent.Infrastructure.Mcp
+==========================================
+
+Plik: LlamaAgent.Infrastructure.Mcp.csproj
+Rola:
+- Projekt integracji MCP.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: McpServerClient.cs
+Rola:
+- Klient/aggregator MCP: health, list tools, call tool, reconnect, snapshots.
+Klasy / typy:
+- class McpServerClient
+Funkcje:
+- CheckAsync
+- ListToolsAsync
+- CallToolAsync
+- GetCatalogSnapshotsAsync
+- Reconnect/backoff helpers
+
+Plik: Class1.cs
+Rola:
+- Pusty/placeholder wygenerowany przez template.
+Klasy / typy:
+- Class1
+Funkcje:
+- Brak istotnych funkcji.
+
+
+KATALOG: src/LlamaAgent.Infrastructure.Logging
+==============================================
+
+Plik: LlamaAgent.Infrastructure.Logging.csproj
+Rola:
+- Projekt loggera plikowego.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: FileAppLogger.cs
+Rola:
+- Implementacja logowania do plikow tekstowych/JSONL oraz event source dla UI.
+Klasy / typy:
+- class FileAppLogger
+Funkcje:
+- WriteAsync
+- LoadRecentAsync / odczyt logow
+- Event publishing
+- Format helpers
+
+Plik: Class1.cs
+Rola:
+- Pusty/placeholder wygenerowany przez template.
+Klasy / typy:
+- Class1
+Funkcje:
+- Brak istotnych funkcji.
+
+
+KATALOG: src/LlamaAgent.WinForms
+================================
+
+Plik: LlamaAgent.WinForms.csproj
+Rola:
+- Projekt aplikacji desktopowej WinForms.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: Program.cs
+Rola:
+- Entry point aplikacji, CLI mode, DI composition root.
+Klasy / typy:
+- static class Program
+Funkcje:
+- Main
+- RunCliAsync
+- TryParseCliOptions
+- BuildServices
+- WriteFatalDiagnostic
+
+Plik: MainForm.cs
+Rola:
+- Glowne UI: chat, task runtime, plan, logs, memory, settings.
+Klasy / typy:
+- class MainForm
+- record TaskListItem
+Funkcje:
+- BuildServiceHeader
+- BuildWorkspace
+- BuildNavigationPanel
+- BuildTabs
+- BuildChatView
+- BuildTaskView
+- BuildPlanView
+- BuildLogsView
+- BuildMemoryView
+- BuildConfigurationView
+- BuildStatusStrip
+- MainFormShown
+- PromptListSelectedIndexChanged
+- EditMcpServersClicked
+- SaveSettingsClicked
+- SavePromptClicked
+- RestorePromptClicked
+- RefreshMemoryAsync
+- SaveSelectedMemoryClicked
+- DeleteSelectedMemoryClicked
+- StartTaskClicked
+- PauseTaskClicked
+- ResumeTaskClicked
+- StopTaskClicked
+- TaskListSelectedIndexChanged
+- TaskCoordinatorUpdated
+- RefreshTaskListAsync
+- ReloadActiveTaskAsync
+- DisplayTaskState
+- PrepareNewTask
+- SetTaskControlsBusy
+- NewChatClicked
+- SendChatClicked
+- ChatInputKeyDown
+- AppendAssistantDeltaAsync
+- RenderChatHistory
+- AppendChatMessage
+- AppendChatPrefix
+- InitializeLogFilters
+- RenderLogEntries
+- MatchesLogFilters
+- FormatLogEntry
+- ScrollLogToEndIfEnabled
+- ScrollTaskResultToEndIfEnabled
+- ScrollRichTextBoxToEnd
+- CopySelectedLogText
+- OpenLogDirectory
+- LogEntryWritten
+- MainFormClosing
+- CreateCommandButton
+- CreatePlanGrid
+- FormatMemoryTags
+- CreateMemoryGrid
+- CreateStatusLabel
+- FieldLabel
+- CreatePage
+- ApplyStatus
+
+Plik: McpServersEditorDialog.cs
+Rola:
+- Dialog edycji konfiguracji serwerow MCP.
+Klasy / typy:
+- class McpServersEditorDialog
+Funkcje:
+- BuildLayout
+- ConfigureGrid
+- AddServer
+- RemoveSelectedServer
+- ShowSelectedServer
+- AcceptChanges
+- ShowValidationError
+- GenerateUniqueName
+- Clone
+
+Plik: WinFormsToolPermissionService.cs
+Rola:
+- UI approval service dla niebezpiecznych narzedzi.
+Klasy / typy:
+- class WinFormsToolPermissionService
+Funkcje:
+- AttachOwner
+- RequestAsync
+- IsAutomaticallyAllowed
+- Preview
+
+Plik: LlamaAgent.WinForms.csproj.user
+Rola:
+- Lokalny plik ustawien Visual Studio dla projektu WinForms.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+
+KATALOG: tests/LlamaAgent.Core.Tests
+====================================
+
+Plik: LlamaAgent.Core.Tests.csproj
+Rola:
+- Projekt testow jednostkowych Core.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: ContextBudgetCalculatorTests.cs
+Rola:
+- Testy presji kontekstu.
+Klasy:
+- ContextBudgetCalculatorTests
+Funkcje:
+- Testy Calculate dla compression/rollover.
+
+Plik: LlmConversationNormalizerTests.cs
+Rola:
+- Testy normalizacji rozmowy.
+Klasy:
+- LlmConversationNormalizerTests
+Funkcje:
+- Testy NormalizeForRequest / CountTrailingAssistantMessages.
+
+Plik: RollingPlanningTests.cs
+Rola:
+- Testy fingerprintu rolling planning.
+Klasy:
+- RollingPlanningTests
+Funkcje:
+- Fingerprint_DetectsSubstantiallyRepeatedSegments
+
+Plik: StructuredToolResultInspectorTests.cs
+Rola:
+- Testy inspekcji wynikow narzedzi.
+Klasy:
+- StructuredToolResultInspectorTests
+Funkcje:
+- Testy structured tool result.
+
+Plik: TaskResultFormatterTests.cs
+Rola:
+- Testy formatowania wyniku taska.
+Klasy:
+- TaskResultFormatterTests
+Funkcje:
+- Testy formattera.
+
+Plik: UnitTest1.cs
+Rola:
+- Placeholder testowy.
+Klasy:
+- UnitTest1
+Funkcje:
+- Test1
+
+
+KATALOG: tests/LlamaAgent.Infrastructure.Tests
+==============================================
+
+Plik: LlamaAgent.Infrastructure.Tests.csproj
+Rola:
+- Projekt testow infrastruktury.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: SqliteDatabaseInitializerTests.cs
+Rola:
+- Testy migracji i inicjalizacji SQLite.
+Klasy:
+- SqliteDatabaseInitializerTests
+Funkcje:
+- InitializeAsync_CreatesSchemaAndEnablesIntegrityCheck
+- InitializeAsync_MigratesVersionOneDatabaseToRollingPlanSchema_AndCreatesBackup
+- InitializeAsync_ReconcilesRunningSessionForTerminalTask
+
+Plik: SqliteAgentStateStoreTests.cs
+Rola:
+- Testy state store.
+Klasy:
+- SqliteAgentStateStoreTests
+Funkcje:
+- Store_PersistsStepKindAndTaskArtifacts
+- Store_PersistsPlanRolloverAndRecoveryLifecycle
+
+Plik: SqliteChatHistoryStoreTests.cs
+Rola:
+- Testy historii czatu.
+Klasy:
+- SqliteChatHistoryStoreTests
+Funkcje:
+- Store_CreatesThreadAndPersistsOrderedMessages
+
+Plik: SqliteSemanticMemoryStoreTests.cs
+Rola:
+- Testy pamieci semantycznej.
+Klasy:
+- SqliteSemanticMemoryStoreTests
+Funkcje:
+- MemoryStore_SearchesUpdatesAndDeletesRecords
+- MemoryStore_LoadContext_IsolatesWorkspaceAndTaskScopes
+
+Plik: McpReconnectBackoffTests.cs
+Rola:
+- Testy reconnect/backoff MCP.
+Klasy:
+- McpReconnectBackoffTests
+Funkcje:
+- CheckAsync_LogsExponentialReconnectSchedule_WhenServerIsUnavailable
+
+Plik: UnitTest1.cs
+Rola:
+- Placeholder testowy.
+Klasy:
+- UnitTest1
+Funkcje:
+- Test1
+
+
+KATALOG: tests/LlamaAgent.EndToEnd.Tests
+========================================
+
+Plik: LlamaAgent.EndToEnd.Tests.csproj
+Rola:
+- Projekt testow end-to-end runtime'u.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: RefactoringV3ContractTests.cs
+Rola:
+- Testy kontraktow refactoringu V3.
+Klasy:
+- RefactoringV3ContractTests
+Funkcje:
+- ParsePlan_reads_explicit_step_kind
+- PlanStepKindClassifier_distinguishes_add_dependency_from_research
+- DependencyResearchPolicy_uses_step_kind_before_text_heuristics
+- EvidenceLedgerBuilder_summarizes_build_and_open_issues
+- ArtifactRegistry_detector_extracts_dotnet_project_state
+- EvidenceLedgerBuilder_surfaces_repeated_rejected_strategies
+- RecoveryCauseClassifier_does_not_replan_for_llm_or_mcp_unavailable
+- StrategyFailureTracker_fingerprint_changes_with_step_kind
+- RuntimeTraceExporter_calculates_eval_metrics
+- RuntimeEvalSuite_contains_v3_acceptance_scenarios
+- ContextWindowManager_compresses_messages_without_nesting_continuation_packets
+- ToolPermissionCoordinator_remembers_allow_for_task
+- ToolSelector_prefers_build_tools_for_build_step
+- BlockerValidator_rejects_unknown_evidence_reference
+- DecisionRepairPromptBuilder_includes_known_evidence_in_completion_repair
+- ProcessExecutionPolicy_rejects_shell_wrapped_start_process
+- PlanningService_rejects_plan_revision_using_forbidden_mechanism
+
+Plik: TaskExecutionCoordinatorTests.cs
+Rola:
+- End-to-end testy publicznego koordynatora.
+Klasy:
+- TaskExecutionCoordinatorTests
+Funkcje:
+- Testy StartTask/Run/Completion.
+
+Plik: RuntimeSafetyRegressionTests.cs
+Rola:
+- Regresje bezpieczenstwa runtime'u.
+Klasy:
+- RuntimeSafetyRegressionTests
+Funkcje:
+- RepeatedIdenticalFailedToolCall_IsExecutedOnlyTwice_ThenRecoveryChangesStrategy
+- Pozostale testy repeated call, recovery i safety.
+
+Plik: AutomaticRuntimeRecoveryTests.cs
+Rola:
+- Testy automatic recovery.
+Klasy:
+- AutomaticRuntimeRecoveryTests
+Funkcje:
+- RepeatedInvalidPlanRevision_AutomaticallyRecoversAndCompletesWithoutResume
+- Pozostale testy recovery loop.
+
+Plik: RollingHorizonPlanningTests.cs
+Rola:
+- Testy RollingHorizon, final audit i segmentow.
+Klasy:
+- RollingHorizonPlanningTests
+Funkcje:
+- RollingHorizon_BlocksRepeatedSegmentLoop
+- Pozostale testy segment planning/final audit.
+
+Plik: StepScopePolicyTests.cs
+Rola:
+- Testy StepScopePolicy.
+Klasy:
+- StepScopePolicyTests
+Funkcje:
+- Testy scaffold, package, nested project, redundant tools.
+
+Plik: DependencyResearchPolicyTests.cs
+Rola:
+- Testy policy research/API grounding.
+Klasy:
+- DependencyResearchPolicyTests
+Funkcje:
+- Testy IsResearchStep i GetToolPolicyViolation.
+
+Plik: MemoryAndInteractiveProcessPolicyTests.cs
+Rola:
+- Testy memory context i managed process workflow.
+Klasy:
+- MemoryAndInteractiveProcessPolicyTests
+Funkcje:
+- RepeatedIdenticalFireAndForgetStart_IsRejectedAfterConfiguredLimit
+- Testy interactive process policy i memory.
+
+Plik: NarratedToolCallRecoveryTests.cs
+Rola:
+- Testy naprawy narracyjnych tool calli.
+Klasy:
+- NarratedToolCallRecoveryTests
+Funkcje:
+- RepeatedNarratedToolIntent_BlocksInsteadOfLoopingForever
+- Pozostale testy narrated tool call repair.
+
+Plik: StructuredDecisionRecoveryTests.cs
+Rola:
+- Testy structured decision repair/rejection.
+Klasy:
+- StructuredDecisionRecoveryTests
+Funkcje:
+- RepeatedInvalidDecisions_BlockStep_InsteadOfFailingTask
+
+Plik: PlanRevisionRecoveryTests.cs
+Rola:
+- Testy recovery przy revise_plan.
+Klasy:
+- PlanRevisionRecoveryTests
+Funkcje:
+- RepeatedMissingPlanRevision_BlocksInsteadOfFailingTask
+
+Plik: AssistantTailRecoveryTests.cs
+Rola:
+- Testy recovery po blednym ogonie assistant messages.
+Klasy:
+- AssistantTailRecoveryTests
+Funkcje:
+- RepeatedAssistantTailHttp400_BlocksStepInsteadOfFailingTask
+
+Plik: ContextRolloverEndToEndTests.cs
+Rola:
+- Testy context rollover end-to-end.
+Klasy:
+- ContextRolloverEndToEndTests
+Funkcje:
+- Testy session rollover / continuation packet.
+
+Plik: EvidenceRecoveryTests.cs
+Rola:
+- Testy evidence-backed recovery/completion.
+Klasy:
+- EvidenceRecoveryTests
+Funkcje:
+- Testy evidence refs i recovery.
+
+Plik: RequirementContractTests.cs
+Rola:
+- Testy requirement contract.
+Klasy:
+- RequirementContractTests
+Funkcje:
+- Testy extract/validate required artifacts, forbidden mechanisms.
+
+Plik: AgentResponseParserTests.cs
+Rola:
+- Testy parsera odpowiedzi agenta.
+Klasy:
+- AgentResponseParserTests
+Funkcje:
+- ParseFinalGoalAudit_RejectsSuccessfulAuditWithFailedToolEvidence
+- Pozostale testy parse plan/decision/audit.
+
+Plik: ToolPermissionSettingsTests.cs
+Rola:
+- Testy ustawien permission policy.
+Klasy:
+- ToolPermissionSettingsTests
+Funkcje:
+- Testy allow/ask/deny settings.
+
+Plik: UnsafeToolRecoveryTests.cs
+Rola:
+- Testy recovery przy nieznanym skutku unsafe write.
+Klasy:
+- UnsafeToolRecoveryTests
+Funkcje:
+- Testy pause/waiting for user dla unsafe recovery.
+
+Plik: SettingsConfigurationUiTests.cs
+Rola:
+- Testy konfiguracji UI/settings.
+Klasy:
+- SettingsConfigurationUiTests
+Funkcje:
+- Testy ladowania i walidacji ustawien.
+
+Plik: UnitTest1.cs
+Rola:
+- Placeholder testowy.
+Klasy:
+- UnitTest1
+Funkcje:
+- Test1
+
+
+KATALOG: tests/LlamaAgent.LiveEndToEnd.Tests
+============================================
+
+Plik: LlamaAgent.LiveEndToEnd.Tests.csproj
+Rola:
+- Projekt testow wymagajacych prawdziwych uslug LLM/MCP.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+Plik: LiveRuntimeTests.cs
+Rola:
+- Testy live przeciw realnemu llama-server/MCP.
+Klasy:
+- LiveRuntimeTests
+Funkcje:
+- LlamaCpp_HealthCompletionAndStreaming_WorkAgainstRealServer
+- McpAggregator_MergesTwoServersAndInvokesReadOnlyTool
+- AgentLoop_CompletesRealOneStepTaskWithMcpEvidence
+- AgentLoop_CompletesInteractiveReadKeyTaskThroughManagedMcpProcess
+- ResultHasExitCode
+- CreateSettings
+- CreateMcpServer
+- LiveTestsEnabled
+- CreateTemporaryRoot
+- DeleteTemporaryRoot
+
+Plik: AssemblyInfo.cs
+Rola:
+- Konfiguracja assembly/test framework.
+Klasy:
+- Brak.
+Funkcje:
+- Brak.
+
+
+RELACJE WARSTW
+==============
+
+1. WinForms
+   -> korzysta z TaskExecutionCoordinator oraz ITaskRuntimeFacade.
+   -> prezentuje UI, logi, konfiguracje, taski, chat, memory.
+
+2. Application
+   -> zawiera runtime agenta.
+   -> steruje planningiem, krokami, narzedziami, decyzjami, evidence, recovery, tracing.
+
+3. Core
+   -> zawiera modele domenowe, kontrakty i porty.
+   -> nie zna SQLite, WinForms, llama-server ani MCP implementacji.
+
+4. Infrastructure
+   -> implementuje porty Core:
+      - SQLite storage,
+      - llama-server client/process manager,
+      - MCP client,
+      - file logger.
+
+5. Tests
+   -> Core.Tests: szybkie testy domeny.
+   -> Infrastructure.Tests: SQLite/MCP/logging/storage.
+   -> EndToEnd.Tests: runtime behavior bez realnych uslug.
+   -> LiveEndToEnd.Tests: realny LLM/MCP.
+
+
+NAJWAZNIEJSZY FLOW RUNTIME
+==========================
+
+1. Program.BuildServices
+   -> rejestruje ustawienia, storage, LLM, MCP, logger, koordynatory i runtime facade.
+
+2. MainForm.StartTaskClicked albo CLI
+   -> TaskExecutionCoordinator.StartTaskAsync
+   -> RequirementService / TaskRequirementExtractor
+   -> GenerateInitialPlanWithRetryAsync
+   -> SqliteAgentStateStore.CreateTaskWithPlanAsync
+   -> RunTaskOwnedAsync
+
+3. RunTaskOwnedAsync
+   -> agent gate
+   -> PlanExecutionLoop.RunAsync
+   -> StepExecutor.ExecuteAsync
+   -> ToolCallPipeline albo DecisionStateTransitionHandler
+
+4. StepExecutor.ExecuteAsync
+   -> StepPromptBuilder.BuildAsync
+   -> ToolSelector.SelectRelevantTools
+   -> ContextWindowManager
+   -> ILlmAgentService.CompleteAsync
+   -> ToolCallGuardrailEvaluator
+   -> ToolCallPipeline.ExecuteAsync
+   -> StructuredDecisionRepairer
+   -> DecisionStateTransitionHandler
+
+5. ToolCallPipeline.ExecuteAsync
+   -> RecordToolCallRequestedAsync
+   -> checkpoint BeforeToolCall
+   -> mcpToolService.CallToolAsync
+   -> CompleteToolCallAsync / FailToolCallAsync
+   -> EvidencePolicy
+   -> RequirementConstraintValidator
+   -> ArtifactRegistry
+   -> checkpoint AfterToolCall
+
+6. Koniec segmentu RollingHorizon
+   -> RollingHorizonAdvancer.AdvanceAsync
+   -> ProgressSnapshotService.BuildAsync
+   -> FinalGoalAuditRunner.RunAsync
+   -> PlanAntiLoopGuard
+   -> RevisePlanAsync albo CompleteTaskAsync
+
+7. Recovery
+   -> RecoveryCauseClassifier
+   -> RecoveryManager.BuildPlan
+   -> AutomaticRecoveryService.RecoverAsync
+   -> recovery session rollover
+   -> retry current step albo replan.
+

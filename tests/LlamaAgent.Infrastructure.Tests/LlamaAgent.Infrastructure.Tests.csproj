@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\LlamaAgent.Infrastructure.Llm\LlamaAgent.Infrastructure.Llm.csproj" />
+    <ProjectReference Include="..\..\src\LlamaAgent.Infrastructure.Mcp\LlamaAgent.Infrastructure.Mcp.csproj" />
+    <ProjectReference Include="..\..\src\LlamaAgent.Infrastructure.Sqlite\LlamaAgent.Infrastructure.Sqlite.csproj" />
+    <ProjectReference Include="..\..\src\LlamaAgent.Infrastructure.Logging\LlamaAgent.Infrastructure.Logging.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

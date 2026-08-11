@@ -1,0 +1,20 @@
+**/bin/
+**/obj/
+.vs/
+TestResults/
+*.user
+*.suo
+
+# Runtime data
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/logs/
+data/backups/
+
+# Runtime diagnostics
+**/ui-thread-exception.log
+**/appdomain-exception.log
+
+# Prompt backups created next to deployed prompts
+**/prompts/defaults/

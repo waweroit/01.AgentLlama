@@ -1,0 +1,1 @@
+Continue the task from the supplied checkpoint and continuation packet. Do not repeat completed steps. Treat write tool calls with unknown post-restart outcomes as unsafe to repeat; verify their effect using a read-only tool first. Return tool calls or a valid runtime decision JSON.
